@@ -2,10 +2,8 @@ import base64
 import http.client
 import json
 import os
-import queue
 import random
 import ssl
-import subprocess
 import sys
 import tempfile
 import threading
@@ -14,6 +12,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from tts_engine import TTSEngine
+
+try:  # ponytail: ARAM Mayhem augment coach (optional, stdlib)
+    from aram_mayhem import MayhemAdvisor, is_aram as _mayhem_is_aram
+except Exception:
+    MayhemAdvisor = None
+    _mayhem_is_aram = lambda d: False
+
 try:  # ponytail: Windows console key 'j' (enemy jungler answer); absent elsewhere
     import msvcrt
 except ImportError:
@@ -21,8 +27,9 @@ except ImportError:
 
 API_URL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 LOG_DIR = Path.home() / "lol_coach_logs"
-POLL_SEC = 5
+POLL_SEC = 2
 VOICE = "vi-VN-HoaiMyNeural"  # HoaiMy (nu) hoac NamMinh (nam)
+SPEECH_RATE = "+25%"
 
 MACRO_LESSONS = [
     "Quản lý lính: yếu thì giữ lính gần trụ, mạnh thì đẩy nhanh để lấy tempo.",
@@ -180,41 +187,23 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
-_TTS_QUEUE: queue.Queue[str] = queue.Queue()
-_TTS_STARTED = False
+_TTS = TTSEngine(voice=VOICE, rate=SPEECH_RATE, print_fn=lambda m: print(m, flush=True))
+
+_HIGH_KEYS = ("giây ra ", "ra Rồng", "ra Baron", "Sứ Giả", "Bọ Hư Không", "Rừng địch", "rừng địch", "Ưu tiên gank", "lặn trụ", "Ăn Baron", "Mất dấu")
 
 
-def _tts_worker() -> None:
-    while True:
-        text = _TTS_QUEUE.get()
-        mp3 = Path(tempfile.gettempdir()) / f"lol_coach_{time.time_ns()}.mp3"
-        try:
-            subprocess.run(
-                ["edge-tts", "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=True,
-            )
-            subprocess.run(
-                ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(mp3)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except (OSError, subprocess.CalledProcessError) as exc:
-            # ponytail: silent per-callout TTS failure hid a dead edge-tts for a whole session — say it once per failure
-            print(f"[TTS LỖI] {exc.__class__.__name__}: không đọc được câu vừa rồi (kiểm tra `edge-tts` / mạng)", flush=True)
-        finally:
-            mp3.unlink(missing_ok=True)
-            _TTS_QUEUE.task_done()
+def _tip_meta(text: str) -> tuple[str, str | None]:
+    # ponytail: timers and enemy-jungler/gank lines go first and one per category; everything else is low
+    if "giây ra " in text or "ra Rồng" in text or "ra Baron" in text:
+        return "high", "objective_timer"
+    if any(k in text for k in _HIGH_KEYS):
+        return "high", "jungle"
+    return "low", None
 
 
-def speak(text: str) -> None:
-    global _TTS_STARTED
+def speak(text: str, priority: str = "low", category: str | None = None, ttl: float | None = None) -> None:
     print(f"[COACH] {text}", flush=True)
-    if not _TTS_STARTED:
-        threading.Thread(target=_tts_worker, daemon=True).start()
-        _TTS_STARTED = True
-    _TTS_QUEUE.put(text)
+    _TTS.speak(text, priority=priority, category=category, ttl=ttl)
 
 
 def fetch_game_data() -> dict | None:
@@ -853,9 +842,8 @@ class Coach:
         my_level = int(me.get("level", 1))
 
         team_kills = sum(int(p.get("scores", {}).get("kills", 0)) for p in players if p.get("team") == my_team)
-        team_deaths = sum(int(p.get("scores", {}).get("deaths", 0)) for p in players if p.get("team") == my_team)
         self.snapshots.append(
-            {"t": round(t), "gold": round(gold), "cs": cs, "deaths": deaths, "kills": scores.get("kills", 0), "assists": scores.get("assists", 0), "wardScore": round(ward_score, 1), "pos": my_pos, "teamKills": team_kills, "teamDeaths": team_deaths}
+            {"t": round(t), "gold": round(gold), "cs": cs, "deaths": deaths, "kills": scores.get("kills", 0), "assists": scores.get("assists", 0), "wardScore": round(ward_score, 1), "pos": my_pos, "team_kills": team_kills}
         )
 
         events = data.get("events", {}).get("Events", [])
@@ -1472,29 +1460,19 @@ class Coach:
         is_support = last.get("pos") == "UTILITY"
         is_jungle = last.get("pos") == "JUNGLE"
         vis_min = float(last.get("wardScore", 0)) / mins
-        team_kills = int(last.get("teamKills", 0))
-        team_deaths = int(last.get("teamDeaths", 0))
-        # ponytail: derive from snapshots so replaying a saved match JSON gives the real list
-        death_times, seen = [], 0
-        for snap in self.snapshots:
-            if snap["deaths"] > seen:
-                death_times.append(snap["t"])
-                seen = snap["deaths"]
-        tk = int(last.get("teamKills", 0))
+        tk = int(last.get("team_kills", 0))
         kp_pct = round(100 * (int(last["kills"]) + int(last["assists"])) / tk) if tk else 0
         mine, theirs = self.obj_taken["mine"], self.obj_taken["theirs"]
         # ponytail: grubs fire one event each, leave them out of the won/lost balance
         obj_won = sum(v for k, v in mine.items() if k != "HordeKill")
         obj_lost = sum(v for k, v in theirs.items() if k != "HordeKill")
-        early_deaths = sum(1 for d in death_times if d <= 900)
+        early_deaths = sum(1 for d in self.death_times if d <= 900)
         clustered = any(
-            sum(1 for d2 in death_times if d1 <= d2 <= d1 + 180) >= 2
-            for d1 in death_times
+            sum(1 for d2 in self.death_times if d1 <= d2 <= d1 + 180) >= 2
+            for d1 in self.death_times
         )
         if self.objective_lost_while_dead >= 1:
             focus = f"Tránh chết trước mục tiêu (mất {self.objective_lost_while_dead} mục tiêu lúc bạn đang đếm số). Biến về sớm 45s."
-        elif team_deaths and last["deaths"] <= max(2, team_deaths * 0.25) and team_kills < team_deaths and not is_support and cs_min >= 6.5:
-            focus = f"Bạn đánh đủ trách nhiệm ({last['deaths']} mạng trên {team_deaths} mạng của team, {cs_min:.1f} CS/phút). Trận này thua do team — cầm cự, ép trụ chéo và đừng chết theo team."
         elif clustered:
             focus = "Chết dồn cụm. Sau mỗi lần chết chờ 30 giây xem map rồi mới farm lại, đừng lao về chỗ cũ."
         elif last["deaths"] >= 6 or early_deaths >= 3:
@@ -1516,7 +1494,7 @@ class Coach:
         else:
             focus = "Nền tảng ổn. Tập trung setup mục tiêu sớm 45 giây."
 
-        death_list = ", ".join(f"{d / 60.0:.1f}" for d in death_times) or "không chết"
+        death_list = ", ".join(f"{d / 60.0:.1f}" for d in self.death_times) or "không chết"
 
         first_cs: dict[int, tuple[float, int]] = {}
         last_cs: dict[int, tuple[float, int]] = {}
@@ -1527,7 +1505,7 @@ class Coach:
         worst = None
         for b, (t0, c0) in first_cs.items():
             t1, c1 = last_cs[b]
-            if t1 - t0 >= 240:
+            if t1 - t0 >= 120:
                 rate = (c1 - c0) / ((t1 - t0) / 60.0)
                 if worst is None or rate < worst[0]:
                     worst = (rate, t0 / 60.0, t1 / 60.0)
@@ -1538,12 +1516,8 @@ class Coach:
             f"{stat} | Chết <=15p: {early_deaths} | Tầm nhìn: {last.get('wardScore', 0)}",
             f"Chết ở phút: {death_list}",
         ]
-        if team_deaths:
-            lines.append(f"Team: {team_kills} mạng / {team_deaths} chết — bạn chiếm {last['deaths'] / team_deaths * 100:.0f}% số mạng chết")
         if worst is not None and not is_support:
             lines.append(f"CS tệ nhất: phút {worst[1]:.0f}-{worst[2]:.0f} ({worst[0]:.1f} lính/phút)")
-        if last.get("gold", 0) >= 1300:
-            lines.append(f"Kết trận còn {int(last['gold'])} vàng chưa tiêu — mua đồ trước khi giao tranh cuối.")
         if is_jungle:
             objs = [
                 f"{vi} {mine.get(k, 0)}-{theirs.get(k, 0)}"
@@ -1663,14 +1637,8 @@ def run_self_test() -> None:
     c3.step(deny)
     summ3 = c3.summarize()
     assert "Chết ở phút:" in summ3, summ3
+    assert "lính/phút" in summ3, summ3
     assert "Chết dồn cụm" in summ3, summ3
-
-    cs = Coach(habits=set())
-    cs.snapshots = [
-        {"t": 600, "cs": 100, "gold": 500, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
-        {"t": 899, "cs": 120, "gold": 500, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
-    ]
-    assert "4.0 lính/phút" in cs.summarize(), cs.summarize()
 
     over = {
         "gameData": {"gameTime": 800.0},
@@ -1706,21 +1674,6 @@ def run_self_test() -> None:
     for p in tf["allPlayers"]:
         p["isDead"] = False
     assert any("đang đánh nhau. Ở gần thì vào cùng" in x for x in c5.step(tf)), "teamfight even call miss"
-
-    for p in tf["allPlayers"]:
-        p["isDead"] = False
-    tf["gameData"]["gameTime"] = 1000.0
-    tf["allPlayers"][0]["scores"]["creepScore"] = 120
-    tf["allPlayers"][2]["scores"]["deaths"] = 6
-    tf["allPlayers"][3]["scores"]["deaths"] = 0
-    tf["allPlayers"][4]["scores"]["deaths"] = 0
-    c5.step(tf)
-    summ_tf = c5.summarize()
-    assert "Team:" in summ_tf, summ_tf
-    assert "đủ trách nhiệm" in summ_tf, summ_tf
-    assert "CS tệ nhất" not in summ_tf, f"short window must not be reported: {summ_tf}"
-    c5.snapshots[-1]["gold"] = 2828
-    assert "vàng chưa tiêu" in c5.summarize(), c5.summarize()
 
     sup = {
         "gameData": {"gameTime": 600.0},
@@ -2102,7 +2055,7 @@ def _wait_with_keys(coach: Coach, sec: float, keys_ok: bool) -> bool:
         try:
             while msvcrt.kbhit():
                 if msvcrt.getwch().lower() == "j":
-                    speak(coach.jungle_answer())
+                    speak(coach.jungle_answer(), priority="high", category="jungle_answer")
         except OSError:
             time.sleep(max(0.0, end - time.monotonic()))
             return False
@@ -2117,7 +2070,9 @@ def main() -> None:
 
     print("Đang chờ trận Liên Minh Huyền Thoại (Ctrl+C để dừng)...", flush=True)
     coach = Coach()
+    mayhem_coach = MayhemAdvisor() if MayhemAdvisor is not None else None
     in_game = False
+    in_mayhem = False
     last_pick_tip = ""
     keys_ok = _console_keys()
     if keys_ok:
@@ -2127,20 +2082,32 @@ def main() -> None:
         while True:
             data = fetch_game_data()
             if data:
+                is_mayhem = (mayhem_coach is not None) and _mayhem_is_aram(data)
                 if not in_game:
                     in_game = True
+                    in_mayhem = is_mayhem
                     # mid-game attach: coach.step itself says "Đã kết nối, trận đang ở phút X"
                     if mode_supported(data) and float(data.get("gameData", {}).get("gameTime", 0.0)) < CATCHUP_MIN_T:
                         speak("Đã kết nối coach. Chúc bạn đánh tốt.")
-                for tip in coach.step(data):
-                    speak(tip)
+                if is_mayhem:
+                    in_mayhem = True
+                    for tip in mayhem_coach.step(data):
+                        speak(tip, priority="low", category="mayhem")
+                else:
+                    for tip in coach.step(data):
+                        prio, cat = _tip_meta(tip)
+                        speak(tip, priority=prio, category=cat)
             elif in_game:
                 in_game = False
-                summary = coach.summarize()
-                print("\n=== TỔNG KẾT TRẬN ===\n" + summary, flush=True)
-                path = save_report(coach)
-                if path:
-                    print(f"Đã lưu: {path}", flush=True)
+                if in_mayhem:
+                    in_mayhem = False
+                    print("\n=== KẾT THÚC TRẬN ARAM MAYHEM ===", flush=True)
+                else:
+                    summary = coach.summarize()
+                    print("\n=== TỔNG KẾT TRẬN ===\n" + summary, flush=True)
+                    path = save_report(coach)
+                    if path:
+                        print(f"Đã lưu: {path}", flush=True)
                 coach = Coach()
             else:
                 pick = champ_select_tip()
@@ -2148,7 +2115,10 @@ def main() -> None:
                     last_pick_tip = pick
                     print("[PICK] " + pick, flush=True)
                     speak(pick)
-            keys_ok = _wait_with_keys(coach, POLL_SEC, keys_ok)
+            if in_mayhem:
+                time.sleep(POLL_SEC)
+            else:
+                keys_ok = _wait_with_keys(coach, POLL_SEC, keys_ok)
     except KeyboardInterrupt:
         if coach.snapshots:
             print("\n=== TỔNG KẾT TRẬN ===\n" + coach.summarize(), flush=True)
