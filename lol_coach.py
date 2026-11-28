@@ -334,8 +334,10 @@ class Coach:
         ward_score = float(scores.get("wardScore", 0.0))
         my_level = int(me.get("level", 1))
 
+        team_kills = sum(int(p.get("scores", {}).get("kills", 0)) for p in players if p.get("team") == my_team)
+        team_deaths = sum(int(p.get("scores", {}).get("deaths", 0)) for p in players if p.get("team") == my_team)
         self.snapshots.append(
-            {"t": round(t), "gold": round(gold), "cs": cs, "deaths": deaths, "kills": scores.get("kills", 0), "assists": scores.get("assists", 0), "wardScore": round(ward_score, 1), "pos": my_pos}
+            {"t": round(t), "gold": round(gold), "cs": cs, "deaths": deaths, "kills": scores.get("kills", 0), "assists": scores.get("assists", 0), "wardScore": round(ward_score, 1), "pos": my_pos, "teamKills": team_kills, "teamDeaths": team_deaths}
         )
 
         events = data.get("events", {}).get("Events", [])
@@ -558,6 +560,8 @@ class Coach:
         cs_min = last["cs"] / mins
         is_support = last.get("pos") == "UTILITY"
         vis_min = float(last.get("wardScore", 0)) / mins
+        team_kills = int(last.get("teamKills", 0))
+        team_deaths = int(last.get("teamDeaths", 0))
         early_deaths = sum(1 for d in self.death_times if d <= 900)
         clustered = any(
             sum(1 for d2 in self.death_times if d1 <= d2 <= d1 + 180) >= 2
@@ -565,6 +569,8 @@ class Coach:
         )
         if self.objective_lost_while_dead >= 1:
             focus = f"Tránh chết trước mục tiêu (mất {self.objective_lost_while_dead} mục tiêu lúc bạn đang đếm số). Biến về sớm 45s."
+        elif team_deaths and last["deaths"] <= max(2, team_deaths * 0.25) and team_kills < team_deaths and not is_support and cs_min >= 6.5:
+            focus = f"Bạn đánh đủ trách nhiệm ({last['deaths']} mạng trên {team_deaths} mạng của team, {cs_min:.1f} CS/phút). Trận này thua do team — cầm cự, ép trụ chéo và đừng chết theo team."
         elif clustered:
             focus = "Chết dồn cụm. Sau mỗi lần chết chờ 30 giây xem map rồi mới farm lại, đừng lao về chỗ cũ."
         elif last["deaths"] >= 6 or early_deaths >= 3:
@@ -600,6 +606,8 @@ class Coach:
             f"{stat} | Chết <=15p: {early_deaths} | Tầm nhìn: {last.get('wardScore', 0)}",
             f"Chết ở phút: {death_list}",
         ]
+        if team_deaths:
+            lines.append(f"Team: {team_kills} mạng / {team_deaths} chết — bạn chiếm {last['deaths'] / team_deaths * 100:.0f}% số mạng chết")
         if worst is not None and not is_support:
             lines.append(f"CS tệ nhất: phút {worst[1]:.0f}-{worst[2]:.0f} ({worst[0]:.1f} lính/phút)")
         lines.append(f"Ván sau tập trung: {focus}")
@@ -731,6 +739,18 @@ def run_self_test() -> None:
     for p in tf["allPlayers"]:
         p["isDead"] = False
     assert any("đang đánh nhau. Ở gần thì vào cùng" in x for x in c5.step(tf)), "teamfight even call miss"
+
+    for p in tf["allPlayers"]:
+        p["isDead"] = False
+    tf["gameData"]["gameTime"] = 1000.0
+    tf["allPlayers"][0]["scores"]["creepScore"] = 120
+    tf["allPlayers"][2]["scores"]["deaths"] = 6
+    tf["allPlayers"][3]["scores"]["deaths"] = 0
+    tf["allPlayers"][4]["scores"]["deaths"] = 0
+    c5.step(tf)
+    summ_tf = c5.summarize()
+    assert "Team:" in summ_tf, summ_tf
+    assert "đủ trách nhiệm" in summ_tf, summ_tf
 
     sup = {
         "gameData": {"gameTime": 600.0},
