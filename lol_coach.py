@@ -518,7 +518,7 @@ class EnemyJungle:
         return line
 
 
-def pick_advice(enemy_names: list[str]) -> str | None:
+def pick_advice(enemy_names: list[str], role: str = "", habits: set[str] | None = None) -> str | None:
     raw = [n for n in enemy_names if n]
     if not raw:
         return None
@@ -526,17 +526,26 @@ def pick_advice(enemy_names: list[str]) -> str | None:
     healers = [n for n in raw if _norm(n) in _HEALERS_N]
     tips: list[str] = []
     if len(tanks) >= 2:
-        tips.append("địch nhiều tank, ưu tiên sát thương theo phần trăm máu (Vayne, Fiora, Gwen)")
+        if role == "UTILITY":
+            tips.append("địch nhiều tank: cầm engage/tank (Nautilus, Leona) hoặc mage sát thương theo phần trăm máu (Brand, Zyra)")
+        else:
+            tips.append("địch nhiều tank, ưu tiên sát thương theo phần trăm máu (Vayne, Fiora, Gwen)")
     if healers:
         tips.append(f"địch có hồi máu ({', '.join(healers[:2])}), chọn tướng có Giảm hồi máu hoặc lên Giảm hồi máu sớm")
     if len(enemy_names) >= 4 and not tanks:
-        tips.append("địch toàn tướng mỏng, chọn sát thủ hoặc tướng dồn sát thương nhanh")
+        if role == "UTILITY":
+            tips.append("địch toàn tướng mỏng: cầm mage support dồn sát thương (Brand, Zyra, Lux) hoặc engage (Nautilus, Leona); đừng pick sát thủ, support thiếu vàng")
+        else:
+            tips.append("địch toàn tướng mỏng, chọn sát thủ hoặc tướng dồn sát thương nhanh")
+    # the habit comes from the last 10 logs; support never farms, so it only applies to farming roles
+    if habits and "mid_cs_drop" in habits and role != "UTILITY":
+        tips.append("bạn tụt lính sau phút 15 ở các ván gần đây — ưu tiên tướng đẩy lính nhanh, đừng rời lane khi lính còn")
     if not tips:
         tips.append("chưa lộ rõ đội hình, giữ tướng tủ thay vì pick lạ")
     return "Chọn tướng: " + "; ".join(tips) + "."
 
 
-def champ_select_tip() -> str | None:
+def champ_select_tip(habits: set[str] | None = None) -> str | None:
     for lockfile in LCU_LOCKFILES:
         try:
             parts = lockfile.read_text(encoding="utf-8").strip().split(":")
@@ -554,7 +563,9 @@ def champ_select_tip() -> str | None:
             if isinstance(summary, list):
                 _CHAMP_NAMES = {int(c["id"]): c["name"] for c in summary if isinstance(c.get("id"), int) and c.get("name")}
         names = [_CHAMP_NAMES.get(int(c.get("championId") or 0), "") for c in session.get("theirTeam", [])]
-        return pick_advice([n for n in names if n])
+        cell = session.get("localPlayerCellId")
+        role = next((str(c.get("assignedPosition") or "") for c in session.get("myTeam", []) if c.get("cellId") == cell), "")
+        return pick_advice([n for n in names if n], role=role.upper(), habits=habits)
     return None
 
 
@@ -1784,6 +1795,12 @@ def run_self_test() -> None:
     assert "hồi máu" in pick_advice(["Soraka"]), pick_advice(["Soraka"])
     assert "mỏng" in pick_advice(["Zed", "Lux", "Jinx", "Ahri"]), pick_advice(["Zed", "Lux", "Jinx", "Ahri"])
     assert pick_advice([]) is None
+    # support must not be told to pick an assassin; the CS habit only applies to farming roles
+    assert "mage support" in (pick_advice(["Zed", "Lux", "Jinx", "Ahri"], role="UTILITY") or "")
+    assert "Nautilus" in (pick_advice(["Ornn", "Sion"], role="UTILITY") or ""), "no Vayne advice on support"
+    assert "Vayne" in (pick_advice(["Ornn", "Sion"]) or ""), "ADC keeps the %HP pick"
+    assert "tụt lính" in (pick_advice(["Ornn"], habits={"mid_cs_drop"}) or "")
+    assert "tụt lính" not in (pick_advice(["Ornn"], role="UTILITY", habits={"mid_cs_drop"}) or ""), "support farms nothing"
 
     # JUNGLE: opening, smite, lvl3, scuttle, objective pre-timers, gank priority,
     # enemy jungler death/sighting, objective events, CS pace, recall, summary
@@ -2185,7 +2202,7 @@ def main() -> None:
                     print(f"Đã lưu: {path}", flush=True)
                 coach = Coach()
             else:
-                pick = champ_select_tip()
+                pick = champ_select_tip(coach.habits)
                 if pick and pick != last_pick_tip:
                     last_pick_tip = pick
                     print("[PICK] " + pick, flush=True)
