@@ -65,7 +65,7 @@ AUG_LEVELS = (3, 7, 11, 15)
 OCR_RETRY_SEC, OCR_MAX_TRIES = 6.0, 30
 # OCR region, fractions of the primary screen (x0, y0, x1, y1). Covers the card row incl. titles.
 # Default is a GUESS for 16:9; run --calibrate on the owner's screen and adjust.
-OCR_REGION = (0.10, 0.15, 0.90, 0.70)
+OCR_REGION = (0.10, 0.30, 0.90, 0.50)  # title band (hexsight): titles sit ~33-52% of game height
 OCR_SCALE = 2.0  # upscale crop before OCR; small fonts read much better
 OCR_LANG = "vi"  # preferred OCR language; falls back to the user profile language, then en-US
 OCR_MATCH_MIN = 0.70  # fuzzy ratio needed to accept an OCR line as an augment title
@@ -88,6 +88,31 @@ def fold(s: str) -> str:
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
     s = re.sub(r"[^a-z0-9]+", " ", s.lower())
     return " ".join(s.split())
+
+
+def _levenshtein(a: str, b: str) -> int:
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost))
+        prev = cur
+    return prev[-1]
+
+
+def shape(s: str) -> str:
+    """fold plus OCR confusion mapping (hexsight): l/1/j/!->i, m->n, q->c, 0->o, 5->s."""
+    s = (s or "").replace("€", "c").replace("¢", "c").replace("$", "s").replace("#", "s")
+    f = fold(s).replace(" ", "")
+    return "".join({"l": "i", "1": "i", "j": "i", "!": "i", "|": "i",
+                    "m": "n", "q": "c", "0": "o", "5": "s"}.get(c, c) for c in f)
 
 
 def clean_desc(s: str) -> str:
@@ -357,20 +382,37 @@ class AugmentDB:
 
     def match(self, text: str) -> tuple[dict | None, float, str]:
         """Fuzzy match one name (OCR line or typed) in English or Vietnamese -> (aug, score 0..1, lang)."""
-        q = fold(text)
-        if not q:
+        qs = shape(text)
+        if not qs:
             return None, 0.0, ""
-        if q in self.by_id_folded():
-            return self.by_id_folded()[q], 1.0, "en"
+        # exact by id (shaped)
+        idmap = {shape(k): v for k, v in self.by_id.items()}
+        if qs in idmap:
+            return idmap[qs], 1.0, "en"
         best: tuple[dict | None, float, str] = (None, 0.0, "")
         for n, a, lang in self.index:
-            if n == q:
+            ns = shape(n)
+            if ns == qs:
                 return a, 1.0, lang
-            r = difflib.SequenceMatcher(None, q, n).ratio()
-            if len(q) >= 4 and (q in n or n in q):
-                r = max(r, 0.6 + 0.4 * min(len(q), len(n)) / max(len(q), len(n)))
-            if r > best[1]:
-                best = (a, r, lang)
+            # length gap guard (hexsight)
+            ln, lt = len(ns), len(qs)
+            if ln == 0 or lt == 0:
+                continue
+            if abs(ln - lt) / max(ln, lt) > 0.35:
+                continue
+            sim = 1.0 - _levenshtein(qs, ns) / max(ln, lt)
+            # short names need near-exact
+            need = 0.9 if ln < 7 else (0.78 if ln < 15 else 0.72)
+            if sim >= need and sim > best[1]:
+                best = (a, sim, lang)
+        # substring fallback for OCR noise
+        if best[0] is None:
+            for n, a, lang in self.index:
+                ns = shape(n)
+                if len(qs) >= 4 and (qs in ns or ns in qs):
+                    r = 0.6 + 0.4 * min(len(qs), len(ns)) / max(len(qs), len(ns))
+                    if r > best[1]:
+                        best = (a, r, lang)
         return best
 
     def by_id_folded(self) -> dict[str, dict]:
@@ -1125,6 +1167,13 @@ class MayhemAdvisor:
                 if self.tries >= OCR_MAX_TRIES:
                     self.want_level = 0
                     self.tries = 0
+        # reroll detection: while a pick screen is pending, re-read periodically
+        pend = self.state.get("pending")
+        if pend is not None and now - self.last_try >= OCR_RETRY_SEC * 2:
+            self.last_try = now
+            lines = self.read_screen(level=pend.get("level", 0) or 0, quiet=True)
+            if lines:
+                out += lines
         return out
 
     # ---- offers / picks ----
