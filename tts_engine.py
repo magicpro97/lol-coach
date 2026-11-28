@@ -64,8 +64,16 @@ class EdgeSynth:
             if loop is None:
                 loop = self._local.loop = asyncio.new_event_loop()
                 loop.set_exception_handler(lambda _loop, _ctx: None)  # ponytail: silence Proactor cancel noise on Windows
-            return loop.run_until_complete(asyncio.wait_for(self._hedged(text, voice, rate), SYNTH_TIMEOUT))
-        return self._run_cli(text, voice, rate)
+            try:
+                return loop.run_until_complete(asyncio.wait_for(self._hedged(text, voice, rate), SYNTH_TIMEOUT))
+            except Exception:
+                # fall through to CLI if available
+                pass
+        cli = self._cli or _find_edge_cli()
+        if cli:
+            self._cli = cli
+            return self._run_cli(text, voice, rate)
+        raise RuntimeError("edge_tts unavailable")
 
     async def _hedged(self, text: str, voice: str, rate: str) -> bytes:
         # ponytail: the Edge endpoint is bimodal (~0.5 s or ~3.5 s stall, sometimes NoAudioReceived);
@@ -121,6 +129,57 @@ class EdgeSynth:
             return data
         finally:
             Path(tmp).unlink(missing_ok=True)
+
+
+class SapiSynth:
+    """Fallback synth using Windows System.Speech (SAPI). Produces wav bytes."""
+
+    def __call__(self, text: str, voice: str, rate: str) -> bytes:
+        fd, tmp = tempfile.mkstemp(suffix=".wav", prefix="lol_tts_sapi_")
+        os.close(fd)
+        Path(tmp).unlink(missing_ok=True)
+        txt_path = tmp + ".txt"
+        ps_path = tmp + ".ps1"
+        Path(txt_path).write_text(text or "", encoding="utf-8")
+        ps = (
+            "Add-Type -AssemblyName System.Speech\n"
+            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer\n"
+            f"$s.SetOutputToWaveFile('{tmp}')\n"
+            f"$t = [System.IO.File]::ReadAllText('{txt_path}')\n"
+            "$s.Speak($t)\n"
+            "$s.Dispose()\n"
+        )
+        Path(ps_path).write_text(ps, encoding="utf-8")
+        try:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-File", ps_path],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                check=True, timeout=SYNTH_TIMEOUT, creationflags=_NO_WINDOW,
+            )
+            data = Path(tmp).read_bytes()
+            if not data:
+                raise RuntimeError("SAPI wrote no audio")
+            return data
+        finally:
+            for p in (tmp, txt_path, ps_path):
+                try:
+                    Path(p).unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+
+class MultiSynth:
+    """Try edge-tts first, then SAPI as a last resort."""
+
+    def __init__(self) -> None:
+        self._edge = EdgeSynth()
+        self._sapi = SapiSynth()
+
+    def __call__(self, text: str, voice: str, rate: str) -> bytes:
+        try:
+            return self._edge(text, voice, rate)
+        except Exception:
+            return self._sapi(text, voice, rate)
 
 
 class FfplayPlayer:
@@ -180,7 +239,7 @@ class TTSEngine:
         self.voice = voice
         self.rate = rate
         self._print = print_fn
-        self._synth = synth if synth is not None else EdgeSynth()
+        self._synth = synth if synth is not None else MultiSynth()
         self._player = player if player is not None else FfplayPlayer()
         self._cache_dir = Path(tempfile.mkdtemp(prefix="lol_tts_cache_"))
         self._cache: dict[str, str] = {}
