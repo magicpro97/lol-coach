@@ -95,13 +95,13 @@ root.title("lol-coach")
 root.overrideredirect(True)
 root.attributes("-topmost", True)
 root.attributes("-alpha", 0.9)
-root.configure(bg="black")
-root.geometry("520x360+20+20")
+root.configure(bg="#0d1117")
+root.geometry("560x400+20+20")
 
 # header
-hdr = tk.Frame(root, bg="black")
-hdr.pack(fill="x", padx=6, pady=4)
-title_lbl = tk.Label(hdr, text="lol-coach", fg="#00ff88", bg="black", font=("Consolas", 12, "bold"), cursor="fleur")
+hdr = tk.Frame(root, bg="#0d1117")
+hdr.pack(fill="x", padx=8, pady=6)
+title_lbl = tk.Label(hdr, text="⚔ lol-coach", fg="#f0b429", bg="#0d1117", font=("Segoe UI", 13, "bold"), cursor="fleur")
 title_lbl.pack(side="left")
 
 # drag support
@@ -143,9 +143,10 @@ tk.Button(hdr, text="×", command=root.destroy, bg="black", fg="#888", relief="f
           font=("Consolas", 12)).pack(side="right")
 
 # scrollable text
-txt = scrolledtext.ScrolledText(root, wrap="word", bg="#0a0a0a", fg="#00ff88",
-                               font=("Consolas", 11), height=12, state="disabled")
-txt.pack(fill="both", expand=True, padx=6, pady=4)
+txt = scrolledtext.ScrolledText(root, wrap="word", bg="#161b22", fg="#e6edf3",
+                               font=("Segoe UI", 11), height=12, state="disabled",
+                               borderwidth=0, highlightthickness=0)
+txt.pack(fill="both", expand=True, padx=8, pady=4)
 
 # buttons
 btns = tk.Frame(root, bg="black")
@@ -175,8 +176,8 @@ def append(text: str) -> None:
 
 for label, cmd in [("OCR", ("ocr",)), ("1", ("choose", "1")), ("2", ("choose", "2")),
                    ("3", ("choose", "3")), ("Reset", ("reset",))]:
-    tk.Button(btns, text=label, command=lambda c=cmd: send(c), bg="#1a1a1a", fg="#00ff88",
-              relief="flat", padx=8).pack(side="left", padx=2)
+    tk.Button(btns, text=label, command=lambda c=cmd: send(c), bg="#21262d", fg="#e6edf3",
+              relief="flat", padx=10, pady=2, font=("Segoe UI", 10)).pack(side="left", padx=2)
 
 
 def poll() -> None:
