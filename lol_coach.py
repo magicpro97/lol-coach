@@ -2159,6 +2159,12 @@ def main() -> None:
     if keys_ok:
         print("Bấm phím J để nghe vị trí cuối cùng của rừng địch.", flush=True)
 
+    prev_logs = sorted(LOG_DIR.glob("match_*.txt")) if LOG_DIR.exists() else []
+    if prev_logs:
+        recap = prev_logs[-1].read_text(encoding="utf-8").strip()
+        print("\n=== TRẬN TRƯỚC ===\n" + recap, flush=True)
+        speak("Tóm tắt trận trước: " + recap.splitlines()[0])
+
     try:
         while True:
             data = fetch_game_data()
