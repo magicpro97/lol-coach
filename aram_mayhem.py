@@ -1103,20 +1103,22 @@ class MayhemAdvisor:
             self.last_try = now
             self.tries += 1
             lines = self.read_screen(level=self.want_level, quiet=True)
-            if lines:
-                self.state["levels_done"].append(self.want_level)
+            if lines is not None:
+                if self.want_level not in self.state.get("levels_done", []):
+                    self.state["levels_done"].append(self.want_level)
                 self.want_level = 0
                 self.save()
-                out += lines
+                if lines:
+                    out += lines
         return out
 
     # ---- offers / picks ----
-    def read_screen(self, level: int = 0, quiet: bool = False) -> list[str]:
+    def read_screen(self, level: int = 0, quiet: bool = False) -> list[str] | None:
         res = self.ocr()
         offers, lang = offers_from_ocr(res, self.db)
         if len(offers) < 2:
             if quiet:
-                return []
+                return None
             return ["Không đọc được thẻ lõi trên màn hình. Mở màn hình chọn lõi rồi bấm G lại, hoặc bấm T để gõ tên."]
         return self.offer(offers, level=level, lang=lang or SPEAK_LANG)
 
