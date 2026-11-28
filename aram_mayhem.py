@@ -65,10 +65,10 @@ AUG_LEVELS = (3, 7, 11, 15)
 OCR_RETRY_SEC, OCR_MAX_TRIES = 6.0, 30
 # OCR region, fractions of the primary screen (x0, y0, x1, y1). Covers the card row incl. titles.
 # Default is a GUESS for 16:9; run --calibrate on the owner's screen and adjust.
-OCR_REGION = (0.15, 0.18, 0.85, 0.62)
+OCR_REGION = (0.10, 0.15, 0.90, 0.70)
 OCR_SCALE = 2.0  # upscale crop before OCR; small fonts read much better
 OCR_LANG = "vi"  # preferred OCR language; falls back to the user profile language, then en-US
-OCR_MATCH_MIN = 0.74  # fuzzy ratio needed to accept an OCR line as an augment title
+OCR_MATCH_MIN = 0.70  # fuzzy ratio needed to accept an OCR line as an augment title
 OCR_COLUMN_GAP = 0.07  # two titles closer than this (fraction of width) are the same card
 SPEAK_LANG = "vi"  # name language in speech when the read language is unknown
 
@@ -1097,9 +1097,16 @@ class MayhemAdvisor:
             due = [lv for lv in AUG_LEVELS if self.last_level < lv <= level and lv not in self.state["levels_done"]]
             if due:
                 self.want_level, self.tries = due[-1], 0
+            elif self.state.get("pending") is None:
+                # level changed but no known augment threshold: try OCR anyway
+                self.want_level, self.tries = (level or self.last_level or 1), 0
             self.last_level = level
         now = self.clock()
-        if self.want_level and self.tries < OCR_MAX_TRIES and now - self.last_try >= OCR_RETRY_SEC:
+        # periodic fallback: keep looking for an augment screen between levels
+        if (self.state.get("pending") is None and self.want_level == 0
+                and now - self.last_try >= OCR_RETRY_SEC * 2):
+            self.want_level, self.tries = (level or self.last_level or 1), 0
+        if self.want_level and now - self.last_try >= OCR_RETRY_SEC:
             self.last_try = now
             self.tries += 1
             lines = self.read_screen(level=self.want_level, quiet=True)
@@ -1107,9 +1114,16 @@ class MayhemAdvisor:
                 if self.want_level not in self.state.get("levels_done", []):
                     self.state["levels_done"].append(self.want_level)
                 self.want_level = 0
+                self.tries = 0
                 self.save()
                 if lines:
                     out += lines
+            else:
+                if self.tries % 5 == 1:
+                    print("[MAYHEM] Chưa đọc được thẻ lõi trên màn hình, đang thử lại...", flush=True)
+                if self.tries >= OCR_MAX_TRIES:
+                    self.want_level = 0
+                    self.tries = 0
         return out
 
     # ---- offers / picks ----
