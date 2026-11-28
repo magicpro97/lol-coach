@@ -164,6 +164,7 @@ DEATH_ADVICE = {
     "bị rừng địch bắt lẻ": "Cắm mắt lối vào rừng nhà, dọn bãi gần đồng đội khi rừng địch mất dấu.",
     "bị gank hoặc phản gank, thiếu tầm nhìn": "Trước khi gank, xem rừng địch lần cuối ở đâu và cắm mắt bụi gần lane.",
     "lặn trụ hỏng": "Chỉ lặn trụ khi có lính trong trụ và đồng đội đỡ đòn trụ trước.",
+    "bị 2 người ép": "Địch 2 người ở lane thì lùi về trụ, chỉ trao đổi khi có đồng đội bên cạnh.",
     "thua đổi chiêu tay đôi": "Đánh tay đôi khi hơn cấp hoặc hơn đồ, không thì kéo về gần đồng đội.",
 }
 
@@ -1401,6 +1402,8 @@ class Coach:
             return "bị rừng địch bắt lẻ"
         if jg_in:
             return "bị gank hoặc phản gank, thiếu tầm nhìn"
+        if n == 1:
+            return "bị 2 người ép"
         return "thua đổi chiêu tay đôi"
 
     def _gank_call(self, t: float, players: list[dict], my_team: str | None, me: dict, objs_up: list[str]) -> tuple[bool, str, str] | None:
@@ -1475,11 +1478,14 @@ class Coach:
         team_kills = int(last.get("teamKills", 0))
         team_deaths = int(last.get("teamDeaths", 0))
         # ponytail: derive from snapshots so replaying a saved match JSON gives the real list
-        death_times, seen = [], 0
+        death_times, death_gold, seen, prev_gold = [], [], 0, None
         for snap in self.snapshots:
             if snap["deaths"] > seen:
                 death_times.append(snap["t"])
+                death_gold.append(snap["gold"] if prev_gold is None else prev_gold)
                 seen = snap["deaths"]
+            prev_gold = snap["gold"]
+        poor_deaths = sum(1 for g in death_gold if g < 700)
         tk = int(last.get("teamKills", 0))
         kp_pct = round(100 * (int(last["kills"]) + int(last["assists"])) / tk) if tk else 0
         mine, theirs = self.obj_taken["mine"], self.obj_taken["theirs"]
@@ -1491,7 +1497,9 @@ class Coach:
             sum(1 for d2 in death_times if d1 <= d2 <= d1 + 180) >= 2
             for d1 in death_times
         )
-        if self.objective_lost_while_dead >= 1:
+        if early_deaths >= 3 and early_deaths * 2 >= last["deaths"]:
+            focus = f"{early_deaths} lần chết trước phút 15 — nửa số chết đến từ đầu trận. Farm dưới trụ khi chưa thấy rừng địch, đừng đẩy cao."
+        elif self.objective_lost_while_dead >= 1:
             focus = f"Tránh chết trước mục tiêu (mất {self.objective_lost_while_dead} mục tiêu lúc bạn đang đếm số). Biến về sớm 45s."
         elif team_deaths and last["deaths"] <= max(2, team_deaths * 0.25) and team_kills < team_deaths and not is_support and cs_min >= 6.5:
             focus = f"Bạn đánh đủ trách nhiệm ({last['deaths']} mạng trên {team_deaths} mạng của team, {cs_min:.1f} CS/phút). Trận này thua do team — cầm cự, ép trụ chéo và đừng chết theo team."
@@ -1544,6 +1552,8 @@ class Coach:
             lines.append(f"CS tệ nhất: phút {worst[1]:.0f}-{worst[2]:.0f} ({worst[0]:.1f} lính/phút)")
         if last.get("gold", 0) >= 1300:
             lines.append(f"Kết trận còn {int(last['gold'])} vàng chưa tiêu — mua đồ trước khi giao tranh cuối.")
+        if poor_deaths >= 3:
+            lines.append(f"{poor_deaths}/{len(death_times)} lần chết khi chưa đủ 700 vàng — về mua đồ trước khi giao tranh.")
         if is_jungle:
             objs = [
                 f"{vi} {mine.get(k, 0)}-{theirs.get(k, 0)}"
@@ -1559,7 +1569,7 @@ class Coach:
             if fc and fc["t"] <= FIRST_CLEAR_CHECK + 60:
                 verdict = "đạt" if fc["cs"] >= FULL_CLEAR_CS * 0.9 else "chậm"
                 lines.append(f"Vòng rừng đầu: {fc['cs']} lính lúc {_mmss(fc['t'])} (mục tiêu ~{FULL_CLEAR_CS} lúc {_mmss(FIRST_CLEAR_CHECK)}, {verdict})")
-        if self.death_causes:
+        if self.death_causes and last["deaths"] >= 3:
             worst_cause, n = max(self.death_causes.items(), key=lambda kv: kv[1])
             lines.append(f"Thói quen đắt nhất: {worst_cause} ({n} lần chết). {DEATH_ADVICE[worst_cause]}")
         lines.append(f"Ván sau tập trung: {focus}")
@@ -1671,6 +1681,32 @@ def run_self_test() -> None:
         {"t": 899, "cs": 120, "gold": 500, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
     ]
     assert "4.0 lính/phút" in cs.summarize(), cs.summarize()
+
+    # dying poor (gold < 700 before death) is the dominant pattern in every saved log
+    poor = Coach(habits=set())
+    poor.snapshots = [
+        {"t": 300, "cs": 20, "gold": 400, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
+        {"t": 600, "cs": 40, "gold": 200, "deaths": 1, "kills": 0, "assists": 0, "wardScore": 0},
+        {"t": 900, "cs": 60, "gold": 300, "deaths": 2, "kills": 0, "assists": 0, "wardScore": 0},
+        {"t": 1200, "cs": 80, "gold": 900, "deaths": 3, "kills": 0, "assists": 0, "wardScore": 0},
+    ]
+    sp = poor.summarize()
+    assert "3/3 lần chết khi chưa đủ 700 vàng" in sp, sp
+
+    # habit line needs a real sample, not one death
+    poor.death_causes = {"thua đổi chiêu tay đôi": 1}
+    few = Coach(habits=set())
+    few.snapshots = [
+        {"t": 300, "cs": 20, "gold": 900, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
+        {"t": 600, "cs": 40, "gold": 900, "deaths": 1, "kills": 0, "assists": 0, "wardScore": 0},
+    ]
+    few.death_causes = dict(poor.death_causes)
+    assert "Thói quen đắt nhất" not in few.summarize(), few.summarize()
+    poor.snapshots += [
+        {"t": 1500, "cs": 100, "gold": 900, "deaths": 4, "kills": 0, "assists": 0, "wardScore": 0},
+        {"t": 1800, "cs": 120, "gold": 900, "deaths": 5, "kills": 0, "assists": 0, "wardScore": 0},
+    ]
+    assert "Thói quen đắt nhất" in poor.summarize(), poor.summarize()
 
     over = {
         "gameData": {"gameTime": 800.0},
@@ -2055,10 +2091,10 @@ def run_jungle_extension_tests() -> None:
     # death cause + summary habit line
     cd = _live_coach(set())
     g = _jg_game(400.0)
-    g["allPlayers"][ME]["scores"]["deaths"] = 1
+    g["allPlayers"][ME]["scores"]["deaths"] = 3
     g["events"]["Events"] = [{"EventID": 1, "EventName": "ChampionKill", "EventTime": 398.0, "KillerName": "EJg", "VictimName": "Me", "Assisters": []}]
     assert has(say(cd, g), "Nguyên nhân chết: bị rừng địch bắt lẻ"), "death cause miss"
-    assert "Thói quen đắt nhất: bị rừng địch bắt lẻ (1 lần chết)" in cd.summarize(), cd.summarize()
+    assert "Thói quen đắt nhất: bị rừng địch bắt lẻ" in cd.summarize(), cd.summarize()
 
     # game-mode guard: ARAM and unknown modes stay silent
     for gd in ({"gameMode": "ARAM", "mapNumber": 12}, {"gameMode": "CHERRY", "mapNumber": 30}, {"gameMode": "SWIFTPLAY", "mapNumber": 11}):
