@@ -14,6 +14,12 @@ from pathlib import Path
 
 from tts_engine import TTSEngine
 
+try:  # ponytail: ARAM Mayhem augment coach (optional, stdlib)
+    from aram_mayhem import MayhemAdvisor, is_aram as _mayhem_is_aram
+except Exception:
+    MayhemAdvisor = None
+    _mayhem_is_aram = lambda d: False
+
 try:  # ponytail: Windows console key 'j' (enemy jungler answer); absent elsewhere
     import msvcrt
 except ImportError:
@@ -2064,7 +2070,9 @@ def main() -> None:
 
     print("Đang chờ trận Liên Minh Huyền Thoại (Ctrl+C để dừng)...", flush=True)
     coach = Coach()
+    mayhem_coach = MayhemAdvisor() if MayhemAdvisor is not None else None
     in_game = False
+    in_mayhem = False
     last_pick_tip = ""
     keys_ok = _console_keys()
     if keys_ok:
@@ -2074,21 +2082,32 @@ def main() -> None:
         while True:
             data = fetch_game_data()
             if data:
+                is_mayhem = (mayhem_coach is not None) and _mayhem_is_aram(data)
                 if not in_game:
                     in_game = True
+                    in_mayhem = is_mayhem
                     # mid-game attach: coach.step itself says "Đã kết nối, trận đang ở phút X"
                     if mode_supported(data) and float(data.get("gameData", {}).get("gameTime", 0.0)) < CATCHUP_MIN_T:
                         speak("Đã kết nối coach. Chúc bạn đánh tốt.")
-                for tip in coach.step(data):
-                    prio, cat = _tip_meta(tip)
-                    speak(tip, priority=prio, category=cat)
+                if is_mayhem:
+                    in_mayhem = True
+                    for tip in mayhem_coach.step(data):
+                        speak(tip, priority="low", category="mayhem")
+                else:
+                    for tip in coach.step(data):
+                        prio, cat = _tip_meta(tip)
+                        speak(tip, priority=prio, category=cat)
             elif in_game:
                 in_game = False
-                summary = coach.summarize()
-                print("\n=== TỔNG KẾT TRẬN ===\n" + summary, flush=True)
-                path = save_report(coach)
-                if path:
-                    print(f"Đã lưu: {path}", flush=True)
+                if in_mayhem:
+                    in_mayhem = False
+                    print("\n=== KẾT THÚC TRẬN ARAM MAYHEM ===", flush=True)
+                else:
+                    summary = coach.summarize()
+                    print("\n=== TỔNG KẾT TRẬN ===\n" + summary, flush=True)
+                    path = save_report(coach)
+                    if path:
+                        print(f"Đã lưu: {path}", flush=True)
                 coach = Coach()
             else:
                 pick = champ_select_tip()
@@ -2096,7 +2115,10 @@ def main() -> None:
                     last_pick_tip = pick
                     print("[PICK] " + pick, flush=True)
                     speak(pick)
-            keys_ok = _wait_with_keys(coach, POLL_SEC, keys_ok)
+            if in_mayhem:
+                time.sleep(POLL_SEC)
+            else:
+                keys_ok = _wait_with_keys(coach, POLL_SEC, keys_ok)
     except KeyboardInterrupt:
         if coach.snapshots:
             print("\n=== TỔNG KẾT TRẬN ===\n" + coach.summarize(), flush=True)
