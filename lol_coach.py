@@ -562,10 +562,16 @@ class Coach:
         vis_min = float(last.get("wardScore", 0)) / mins
         team_kills = int(last.get("teamKills", 0))
         team_deaths = int(last.get("teamDeaths", 0))
-        early_deaths = sum(1 for d in self.death_times if d <= 900)
+        # ponytail: derive from snapshots so replaying a saved match JSON gives the real list
+        death_times, seen = [], 0
+        for snap in self.snapshots:
+            if snap["deaths"] > seen:
+                death_times.append(snap["t"])
+                seen = snap["deaths"]
+        early_deaths = sum(1 for d in death_times if d <= 900)
         clustered = any(
-            sum(1 for d2 in self.death_times if d1 <= d2 <= d1 + 180) >= 2
-            for d1 in self.death_times
+            sum(1 for d2 in death_times if d1 <= d2 <= d1 + 180) >= 2
+            for d1 in death_times
         )
         if self.objective_lost_while_dead >= 1:
             focus = f"Tránh chết trước mục tiêu (mất {self.objective_lost_while_dead} mục tiêu lúc bạn đang đếm số). Biến về sớm 45s."
@@ -584,7 +590,7 @@ class Coach:
         else:
             focus = "Nền tảng ổn. Tập trung setup mục tiêu sớm 45 giây."
 
-        death_list = ", ".join(f"{d / 60.0:.1f}" for d in self.death_times) or "không chết"
+        death_list = ", ".join(f"{d / 60.0:.1f}" for d in death_times) or "không chết"
 
         first_cs: dict[int, tuple[float, int]] = {}
         last_cs: dict[int, tuple[float, int]] = {}
@@ -595,7 +601,7 @@ class Coach:
         worst = None
         for b, (t0, c0) in first_cs.items():
             t1, c1 = last_cs[b]
-            if t1 - t0 >= 120:
+            if t1 - t0 >= 240:
                 rate = (c1 - c0) / ((t1 - t0) / 60.0)
                 if worst is None or rate < worst[0]:
                     worst = (rate, t0 / 60.0, t1 / 60.0)
@@ -610,6 +616,8 @@ class Coach:
             lines.append(f"Team: {team_kills} mạng / {team_deaths} chết — bạn chiếm {last['deaths'] / team_deaths * 100:.0f}% số mạng chết")
         if worst is not None and not is_support:
             lines.append(f"CS tệ nhất: phút {worst[1]:.0f}-{worst[2]:.0f} ({worst[0]:.1f} lính/phút)")
+        if last.get("gold", 0) >= 1300:
+            lines.append(f"Kết trận còn {int(last['gold'])} vàng chưa tiêu — mua đồ trước khi giao tranh cuối.")
         lines.append(f"Ván sau tập trung: {focus}")
         return "\n".join(lines)
 
@@ -702,8 +710,14 @@ def run_self_test() -> None:
     c3.step(deny)
     summ3 = c3.summarize()
     assert "Chết ở phút:" in summ3, summ3
-    assert "lính/phút" in summ3, summ3
     assert "Chết dồn cụm" in summ3, summ3
+
+    cs = Coach(habits=set())
+    cs.snapshots = [
+        {"t": 600, "cs": 100, "gold": 500, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
+        {"t": 899, "cs": 120, "gold": 500, "deaths": 0, "kills": 0, "assists": 0, "wardScore": 0},
+    ]
+    assert "4.0 lính/phút" in cs.summarize(), cs.summarize()
 
     over = {
         "gameData": {"gameTime": 800.0},
@@ -751,6 +765,9 @@ def run_self_test() -> None:
     summ_tf = c5.summarize()
     assert "Team:" in summ_tf, summ_tf
     assert "đủ trách nhiệm" in summ_tf, summ_tf
+    assert "CS tệ nhất" not in summ_tf, f"short window must not be reported: {summ_tf}"
+    c5.snapshots[-1]["gold"] = 2828
+    assert "vàng chưa tiêu" in c5.summarize(), c5.summarize()
 
     sup = {
         "gameData": {"gameTime": 600.0},
