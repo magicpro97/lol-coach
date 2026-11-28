@@ -155,9 +155,19 @@ def send(cmd):
     COMMANDS.put(cmd)
 
 
+def _short(text: str) -> str:
+    text = text.strip()
+    if len(text) <= 140:
+        return text
+    cut = text.find(". ")
+    if 0 < cut <= 160:
+        return text[:cut + 1]
+    return text[:137] + "..."
+
+
 def append(text: str) -> None:
     txt.config(state="normal")
-    txt.insert("end", text + "\n")
+    txt.insert("end", _short(text) + "\n")
     txt.see("end")
     txt.config(state="disabled")
 
