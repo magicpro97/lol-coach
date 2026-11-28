@@ -54,8 +54,9 @@ def _tts_worker() -> None:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-        except (OSError, subprocess.CalledProcessError):
-            pass
+        except (OSError, subprocess.CalledProcessError) as exc:
+            # ponytail: silent per-callout TTS failure hid a dead edge-tts for a whole session — say it once per failure
+            print(f"[TTS LỖI] {exc.__class__.__name__}: không đọc được câu vừa rồi (kiểm tra `edge-tts` / mạng)", flush=True)
         finally:
             mp3.unlink(missing_ok=True)
             _TTS_QUEUE.task_done()
