@@ -413,6 +413,7 @@ CHAMP_OVERRIDES: dict[str, dict] = {
     "Ornn": _O("tank", "melee", "tank", "ability", "cc,engage"),
     "Yasuo": _O("AD", "melee", "fighter", "auto", "dash,cc"),
     "Yone": _O("AD", "melee", "fighter", "auto", "dash,cc"),
+    "Blitzcrank": _O("tank", "melee", "tank", "ability,auto", "cc,engage,mana,ally_support"),
     "MasterYi": _O("AD", "melee", "fighter", "auto,onhit", "dash,heal_self"),
     "KogMaw": _O("hybrid", "ranged", "marksman", "auto,onhit", "poke"),
     "Varus": _O("AD", "ranged", "marksman", "ability,onhit", "poke,cc,channel"),
