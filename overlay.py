@@ -100,7 +100,46 @@ root.geometry("520x360+20+20")
 # header
 hdr = tk.Frame(root, bg="black")
 hdr.pack(fill="x", padx=6, pady=4)
-tk.Label(hdr, text="lol-coach", fg="#00ff88", bg="black", font=("Consolas", 12, "bold")).pack(side="left")
+title_lbl = tk.Label(hdr, text="lol-coach", fg="#00ff88", bg="black", font=("Consolas", 12, "bold"), cursor="fleur")
+title_lbl.pack(side="left")
+
+# drag support
+_drag = {"x": 0, "y": 0}
+
+
+def _start_drag(e):
+    _drag["x"] = e.x_root - root.winfo_x()
+    _drag["y"] = e.y_root - root.winfo_y()
+
+
+def _do_drag(e):
+    root.geometry(f"+{e.x_root - _drag['x']}+{e.y_root - _drag['y']}")
+
+
+for w in (hdr, title_lbl):
+    w.bind("<Button-1>", _start_drag)
+    w.bind("<B1-Motion>", _do_drag)
+
+_collapsed = {"v": False}
+
+
+def _toggle():
+    _collapsed["v"] = not _collapsed["v"]
+    if _collapsed["v"]:
+        txt.pack_forget()
+        btns.pack_forget()
+        root.geometry("220x34")
+    else:
+        txt.pack(fill="both", expand=True, padx=6, pady=4)
+        btns.pack(fill="x", padx=6, pady=4)
+        root.geometry("520x360")
+
+
+tk.Button(hdr, text="—", command=_toggle, bg="black", fg="#888", relief="flat",
+          font=("Consolas", 12)).pack(side="right")
+# close button
+tk.Button(hdr, text="×", command=root.destroy, bg="black", fg="#888", relief="flat",
+          font=("Consolas", 12)).pack(side="right")
 
 # scrollable text
 txt = scrolledtext.ScrolledText(root, wrap="word", bg="#0a0a0a", fg="#00ff88",
