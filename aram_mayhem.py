@@ -1040,12 +1040,14 @@ def api_picks(data: dict, db: AugmentDB) -> list[dict]:
 
 class MayhemAdvisor:
     def __init__(self, base: Path = MAYHEM_DIR, db: AugmentDB | None = None, champs: dict | None = None,
-                 ocr=None, online: bool = True, clock=time.time, write_files: bool = True) -> None:
+                  ocr=None, online: bool = True, clock=time.time, write_files: bool = True,
+                  ocr_enabled: bool = True) -> None:
         self.base = base
         self.db = db or AugmentDB.load(base)
         self.online = online
         self._champs = champs
         self.ocr = ocr if ocr is not None else (lambda: windows_ocr())
+        self.ocr_enabled = ocr_enabled
         self.clock = clock
         self.write_files = write_files
         self.state = self._load_state()
@@ -1146,10 +1148,10 @@ class MayhemAdvisor:
             self.last_level = level
         now = self.clock()
         # periodic fallback: keep looking for an augment screen between levels
-        if (self.state.get("pending") is None and self.want_level == 0
+        if (self.ocr_enabled and self.state.get("pending") is None and self.want_level == 0
                 and now - self.last_try >= OCR_RETRY_SEC * 2):
             self.want_level, self.tries = (level or self.last_level or 1), 0
-        if self.want_level and now - self.last_try >= OCR_RETRY_SEC:
+        if self.ocr_enabled and self.want_level and now - self.last_try >= OCR_RETRY_SEC:
             self.last_try = now
             self.tries += 1
             lines = self.read_screen(level=self.want_level, quiet=True)
@@ -1169,7 +1171,7 @@ class MayhemAdvisor:
                     self.tries = 0
         # reroll detection: while a pick screen is pending, re-read periodically
         pend = self.state.get("pending")
-        if pend is not None and now - self.last_try >= OCR_RETRY_SEC * 2:
+        if self.ocr_enabled and pend is not None and now - self.last_try >= OCR_RETRY_SEC * 2:
             self.last_try = now
             lines = self.read_screen(level=pend.get("level", 0) or 0, quiet=True)
             if lines:
@@ -1178,12 +1180,16 @@ class MayhemAdvisor:
 
     # ---- offers / picks ----
     def read_screen(self, level: int = 0, quiet: bool = False) -> list[str] | None:
+        if not self.ocr_enabled:
+            if quiet:
+                return None
+            return ["OCR đang tắt. Bấm nút OCR hoặc dùng --ocr để bật, hoặc gõ tên thẻ."]
         res = self.ocr()
         offers, lang = offers_from_ocr(res, self.db)
         if len(offers) < 2:
             if quiet:
                 return None
-            return ["Không đọc được thẻ lõi trên màn hình. Mở màn hình chọn lõi rồi bấm G lại, hoặc bấm T để gõ tên."]
+            return ["Không đọc được thẻ lõi trên màn hình. Mở màn hình chọn lõi rồi bấm OCR, hoặc gõ tên."]
         return self.offer(offers, level=level, lang=lang or SPEAK_LANG)
 
     def offer(self, offers: list[dict], level: int = 0, lang: str = SPEAK_LANG) -> list[str]:

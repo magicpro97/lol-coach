@@ -2070,7 +2070,7 @@ def main() -> None:
 
     print("Đang chờ trận Liên Minh Huyền Thoại (Ctrl+C để dừng)...", flush=True)
     coach = Coach()
-    mayhem_coach = MayhemAdvisor() if MayhemAdvisor is not None else None
+    mayhem_coach = MayhemAdvisor(ocr_enabled=("--ocr" in sys.argv)) if MayhemAdvisor is not None else None
     in_game = False
     in_mayhem = False
     last_pick_tip = ""

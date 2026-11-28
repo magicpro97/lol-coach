@@ -15,7 +15,7 @@ COMMANDS = Queue()
 
 def worker() -> None:
     coach = lc.Coach()
-    mayhem = MayhemAdvisor() if MayhemAdvisor is not None else None
+    mayhem = MayhemAdvisor(ocr_enabled=False) if MayhemAdvisor is not None else None
     in_game = False
     in_mayhem = False
     while True:
@@ -27,6 +27,7 @@ def worker() -> None:
                     continue
                 if cmd[0] == "ocr":
                     try:
+                        mayhem.ocr_enabled = True
                         lines = mayhem.read_screen(level=mayhem.want_level or 0)
                         if lines:
                             for t in lines:
