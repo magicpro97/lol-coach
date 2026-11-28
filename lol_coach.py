@@ -658,6 +658,7 @@ class Coach:
         self.ward_rise: tuple[float, float] | None = None
         self.lane_cs: dict[str, tuple[int, float, bool]] = {}
         self.death_causes: dict[str, int] = {}
+        self.death_log: list[tuple[float, str]] = []
         self.mode_off_printed = False
         self.last_t = 0.0
 
@@ -1107,8 +1108,8 @@ class Coach:
             if ename in KILL_EVENTS and _player_by_name(e.get("VictimName"), players) is me and not self.catching_up:
                 cause = self._death_cause(e, players)
                 self.death_causes[cause] = self.death_causes.get(cause, 0) + 1
-                if is_jungle:
-                    tips.append(f"Nguyên nhân chết: {cause}. {DEATH_ADVICE[cause]}")
+                self.death_log.append((ets, cause))
+                tips.append(f"Nguyên nhân chết: {cause}. {DEATH_ADVICE[cause]}")
             if ename in OBJ_VI:
                 side = _side_of(e.get("KillerName"), players, my_team)
                 okey = "Elder" if (ename == "DragonKill" and e.get("DragonType") == "Elder") else ename
@@ -1565,6 +1566,9 @@ class Coach:
             lines.append(f"Kết trận còn {int(last['gold'])} vàng chưa tiêu — mua đồ trước khi giao tranh cuối.")
         if poor_deaths >= 3:
             lines.append(f"{poor_deaths}/{len(death_times)} lần chết khi chưa đủ 700 vàng — về mua đồ trước khi giao tranh.")
+        if self.death_log:
+            # ponytail: live events only — saved .json holds snapshots, no event log, so replayed old matches stay blank
+            lines.append("Vì sao chết: " + " | ".join(f"{_mmss(t)} {c}" for t, c in self.death_log))
         if is_jungle:
             objs = [
                 f"{vi} {mine.get(k, 0)}-{theirs.get(k, 0)}"
@@ -1685,6 +1689,21 @@ def run_self_test() -> None:
     summ3 = c3.summarize()
     assert "Chết ở phút:" in summ3, summ3
     assert "Chết dồn cụm" in summ3, summ3
+
+    # every role hears why it died, and the reason survives into the report
+    death = {
+        "gameData": {"gameTime": 500.0},
+        "activePlayer": {"riotId": "Me#VN2", "currentGold": 300.0},
+        "allPlayers": [
+            {"riotId": "Me#VN2", "team": "ORDER", "championName": "Ahri", "position": "MIDDLE", "isDead": True, "scores": {"kills": 0, "deaths": 1, "assists": 0, "creepScore": 50}},
+            {"riotId": "Jg#VN2", "team": "CHAOS", "championName": "LeeSin", "position": "JUNGLE", "isDead": False, "scores": {"kills": 1, "deaths": 0, "assists": 0, "creepScore": 20}},
+        ],
+        "events": {"Events": [{"EventID": 501, "EventName": "ChampionKill", "EventTime": 495.0, "KillerName": "Jg#VN2", "VictimName": "Me#VN2", "Assisters": []}]},
+    }
+    c4 = _live_coach(set())
+    tips_death = c4.step(death)
+    assert any("Nguyên nhân chết" in x and "bị rừng địch bắt lẻ" in x for x in tips_death), tips_death
+    assert "Vì sao chết: 8:15 bị rừng địch bắt lẻ" in c4.summarize(), c4.summarize()
 
     cs = Coach(habits=set())
     cs.snapshots = [
