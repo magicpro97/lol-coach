@@ -1,14 +1,16 @@
 """Minimal always-on-top overlay for lol_coach (run: python overlay.py)."""
 import threading
 import time
-from queue import Queue
+from queue import Empty, Queue
 
 import tkinter as tk
+from tkinter import scrolledtext
 
 import lol_coach as lc
 from aram_mayhem import MayhemAdvisor, is_aram as _mayhem_is_aram
 
 TIPS = Queue()
+COMMANDS = Queue()
 
 
 def worker() -> None:
@@ -17,6 +19,40 @@ def worker() -> None:
     in_game = False
     in_mayhem = False
     while True:
+        # handle UI commands
+        try:
+            while True:
+                cmd = COMMANDS.get_nowait()
+                if mayhem is None:
+                    continue
+                if cmd[0] == "ocr":
+                    try:
+                        lines = mayhem.read_screen(level=mayhem.want_level or 0)
+                        if lines:
+                            for t in lines:
+                                TIPS.put(t)
+                                lc.speak(t, priority="low", category="mayhem")
+                    except Exception as e:
+                        TIPS.put(f"[ERR] {e}")
+                elif cmd[0] == "choose":
+                    try:
+                        lines = mayhem.choose(cmd[1])
+                        for t in (lines or []):
+                            TIPS.put(t)
+                            lc.speak(t, priority="low", category="mayhem")
+                    except Exception as e:
+                        TIPS.put(f"[ERR] {e}")
+                elif cmd[0] == "reset":
+                    try:
+                        champ = mayhem.state.get("champion", "")
+                        mayhem.reset(champ=champ)
+                        mayhem.state["champion"] = champ
+                        TIPS.put("Đã reset trạng thái trận.")
+                    except Exception as e:
+                        TIPS.put(f"[ERR] {e}")
+        except Empty:
+            pass
+
         data = lc.fetch_game_data()
         if data:
             is_m = mayhem is not None and _mayhem_is_aram(data)
@@ -25,23 +61,30 @@ def worker() -> None:
                 in_mayhem = is_m
             if is_m:
                 in_mayhem = True
-                for tip in mayhem.step(data):
-                    TIPS.put(tip)
-                    lc.speak(tip, priority="low", category="mayhem")
+                try:
+                    for tip in mayhem.step(data):
+                        TIPS.put(tip)
+                        lc.speak(tip, priority="low", category="mayhem")
+                except Exception as e:
+                    TIPS.put(f"[ERR] {e}")
             else:
-                for tip in coach.step(data):
-                    TIPS.put(tip)
-                    prio, cat = lc._tip_meta(tip)
-                    lc.speak(tip, priority=prio, category=cat)
+                try:
+                    for tip in coach.step(data):
+                        TIPS.put(tip)
+                        prio, cat = lc._tip_meta(tip)
+                        lc.speak(tip, priority=prio, category=cat)
+                except Exception as e:
+                    TIPS.put(f"[ERR] {e}")
         elif in_game:
             in_game = False
             in_mayhem = False
             coach = lc.Coach()
+            TIPS.put("=== Kết thúc trận ===")
         else:
             pick = lc.champ_select_tip()
             if pick:
                 TIPS.put(pick)
-        time.sleep(lc.POLL_SEC)
+        time.sleep(0.8)
 
 
 threading.Thread(target=worker, daemon=True).start()
@@ -50,23 +93,50 @@ root = tk.Tk()
 root.title("lol-coach")
 root.overrideredirect(True)
 root.attributes("-topmost", True)
-root.attributes("-alpha", 0.85)
+root.attributes("-alpha", 0.9)
 root.configure(bg="black")
-root.geometry("420x120+20+20")
+root.geometry("520x360+20+20")
 
-label = tk.Label(root, text="Waiting for game...", fg="#00ff88", bg="black",
-                 font=("Consolas", 11), wraplength=400, justify="left", anchor="nw")
-label.pack(fill="both", expand=True, padx=8, pady=8)
+# header
+hdr = tk.Frame(root, bg="black")
+hdr.pack(fill="x", padx=6, pady=4)
+tk.Label(hdr, text="lol-coach", fg="#00ff88", bg="black", font=("Consolas", 12, "bold")).pack(side="left")
+
+# scrollable text
+txt = scrolledtext.ScrolledText(root, wrap="word", bg="#0a0a0a", fg="#00ff88",
+                               font=("Consolas", 11), height=12, state="disabled")
+txt.pack(fill="both", expand=True, padx=6, pady=4)
+
+# buttons
+btns = tk.Frame(root, bg="black")
+btns.pack(fill="x", padx=6, pady=4)
+
+
+def send(cmd):
+    COMMANDS.put(cmd)
+
+
+def append(text: str) -> None:
+    txt.config(state="normal")
+    txt.insert("end", text + "\n")
+    txt.see("end")
+    txt.config(state="disabled")
+
+
+for label, cmd in [("OCR", ("ocr",)), ("1", ("choose", "1")), ("2", ("choose", "2")),
+                   ("3", ("choose", "3")), ("Reset", ("reset",))]:
+    tk.Button(btns, text=label, command=lambda c=cmd: send(c), bg="#1a1a1a", fg="#00ff88",
+              relief="flat", padx=8).pack(side="left", padx=2)
 
 
 def poll() -> None:
     try:
         while True:
             tip = TIPS.get_nowait()
-            label.config(text=tip)
-    except Exception:
+            append(tip)
+    except Empty:
         pass
-    root.after(300, poll)
+    root.after(200, poll)
 
 
 poll()
