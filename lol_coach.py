@@ -235,8 +235,8 @@ CHAMP_SELF_TIPS = {
     "Zed": "Đánh Zed: cấu máu bằng W E Q, giữ W để thoát khi rừng địch gank.",
     "Lux": "Đánh Lux: giữ Q để tự bảo vệ, đừng spam Q hụt rồi bị lao vào.",
     "Jinx": "Đánh Jinx: giữ vị trí ngoài rìa combat, đặt E chặn đường lao vào.",
-    "KaiSa": "Đánh KaiSa: ưu tiên nâng cấp Q sớm, chỉ R khi chắc chắn dứt điểm được.",
-    "Ezreal": "Đánh Ezreal: xen kẽ đánh thường giữa các Q, giữ E né chiêu khống chế.",
+    "KaiSa": "Đánh KaiSa: ưu tiên Giày Tốc Độ để tiến hoá E sớm, chỉ R khi chắc chắn dứt điểm được.",
+    "Ezreal": "Đánh Ezreal: giày hút máu được vì nội tại đã có tốc đánh, xen kẽ đánh thường giữa các Q, giữ E né chiêu khống chế.",
     "Caitlyn": "Đánh Caitlyn: tận dụng tầm xa ép lính dưới trụ, đặt bẫy sau trụ địch.",
     "LeeSin": "Đánh Lee Sin: ép giao tranh sớm trước phút 15, tìm góc đá chủ lực.",
     "Darius": "Đánh Darius: kéo E khi địch định bỏ chạy, tích đủ 5 nội tại mới R.",
@@ -659,6 +659,7 @@ class Coach:
         self.lane_cs: dict[str, tuple[int, float, bool]] = {}
         self.death_causes: dict[str, int] = {}
         self.death_log: list[tuple[float, str]] = []
+        self.behind_tip_said = False
         self.mode_off_printed = False
         self.last_t = 0.0
 
@@ -835,6 +836,10 @@ class Coach:
             self.announced_phases.add("mid")
             if is_jungle:
                 tips.append("Giữa trận: gom team quanh mục tiêu sắp ra, dọn bãi phía đó, không xâm lấn khi chưa thấy rừng địch.")
+            elif is_support:
+                tips.append("Giữa trận: giữ thế lính cho ADC — chỉ đẩy khi có mục tiêu, đừng phá lính bừa rồi để đường dâng.")
+            elif my_pos == "BOTTOM":
+                tips.append("Giữa trận: giữ thế lính (thả cho lính về gần trụ mình) thay vì đẩy bừa; chỉ đẩy nhanh khi có Rồng, trụ hoặc đảo cánh.")
             else:
                 tips.append("Giữa trận: hết giáp trụ rồi, đẩy lính nhanh rồi di chuyển cùng rừng ăn mục tiêu.")
         elif t >= 1500 and "late" not in self.announced_phases:
@@ -867,6 +872,10 @@ class Coach:
 
         team_kills = sum(int(p.get("scores", {}).get("kills", 0)) for p in players if p.get("team") == my_team)
         team_deaths = sum(int(p.get("scores", {}).get("deaths", 0)) for p in players if p.get("team") == my_team)
+        # ponytail: kill gap is the only "team is behind" signal the API gives; advice from group post (Chia Sẻ Cùng Thách Đấu, 18/11)
+        if t >= 900 and not self.behind_tip_said and team_deaths - team_kills >= 6 and deaths <= 2:
+            self.behind_tip_said = True
+            tips.append("Trận này không cần thắng đường. Bạn đang chết ít, cứ giữ lính an toàn, không đẩy qua sông một mình, đợi địch sai rồi ăn mục tiêu.")
         self.snapshots.append(
             {"t": round(t), "gold": round(gold), "cs": cs, "deaths": deaths, "kills": scores.get("kills", 0), "assists": scores.get("assists", 0), "wardScore": round(ward_score, 1), "pos": my_pos, "teamKills": team_kills, "teamDeaths": team_deaths}
         )
@@ -1704,6 +1713,27 @@ def run_self_test() -> None:
     tips_death = c4.step(death)
     assert any("Nguyên nhân chết" in x and "bị rừng địch bắt lẻ" in x for x in tips_death), tips_death
     assert "Vì sao chết: 8:15 bị rừng địch bắt lẻ" in c4.summarize(), c4.summarize()
+
+    # ADC in a lost game: wave discipline at 14:00 + one "play from behind" call, never repeated
+    behind = {
+        "gameData": {"gameTime": 900.0},
+        "activePlayer": {"riotId": "Me#VN2", "currentGold": 800.0},
+        "allPlayers": [
+            {"riotId": "Me#VN2", "team": "ORDER", "championName": "Jinx", "position": "BOTTOM", "isDead": False, "scores": {"kills": 1, "deaths": 1, "assists": 0, "creepScore": 120}},
+            {"riotId": "Sup#VN2", "team": "ORDER", "championName": "Lulu", "position": "UTILITY", "isDead": False, "scores": {"kills": 0, "deaths": 7, "assists": 1, "creepScore": 10}},
+            {"riotId": "Mid#VN2", "team": "ORDER", "championName": "Ahri", "position": "MIDDLE", "isDead": False, "scores": {"kills": 1, "deaths": 8, "assists": 0, "creepScore": 120}},
+            {"riotId": "Jg#VN2", "team": "ORDER", "championName": "Vi", "position": "JUNGLE", "isDead": False, "scores": {"kills": 0, "deaths": 6, "assists": 1, "creepScore": 60}},
+            {"riotId": "Top#VN2", "team": "ORDER", "championName": "Garen", "position": "TOP", "isDead": False, "scores": {"kills": 0, "deaths": 5, "assists": 0, "creepScore": 110}},
+            {"riotId": "E1#VN2", "team": "CHAOS", "championName": "Ashe", "position": "BOTTOM", "isDead": False, "scores": {"kills": 6, "deaths": 0, "assists": 4, "creepScore": 150}},
+        ],
+        "events": {"Events": []},
+    }
+    c5 = _live_coach(set())
+    tips_behind = c5.step(behind)
+    assert any("không cần thắng đường" in x for x in tips_behind), tips_behind
+    tips_mid = c5.step(behind)
+    assert any("giữ thế lính" in x for x in tips_mid), tips_mid
+    assert not any("không cần thắng đường" in x for x in tips_mid), "behind tip must fire once per match"
 
     cs = Coach(habits=set())
     cs.snapshots = [
