@@ -825,7 +825,7 @@ class Coach:
         if t >= 90 and "early" not in self.announced_phases:
             self.announced_phases.add("early")
             if is_jungle:
-                tips.append("Đầu trận: dọn bãi liên tục, đừng đứng chờ ở lane quá 15 giây, mỗi lần gank hỏng là mất một bãi.")
+                tips.append("Đầu trận: dọn rừng từ trên xuống dưới (trừ khi đường trên đang bị đẩy cần cứu), đừng đứng chờ ở lane quá 15 giây, mỗi lần gank hỏng là mất một bãi.")
             elif my_pos == "BOTTOM":
                 tips.append("Đầu trận: ưu tiên farm, giữ máu đổi chiêu cùng hỗ trợ, tận dụng cấp 2 sớm.")
             elif is_support:
