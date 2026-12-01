@@ -4,3 +4,9 @@ __pycache__/
 *.log
 *.bak
 *.bak_*
+overlay-rs/target/
+
+coach-rs/target/
+coach-rs/overlay-tauri/node_modules/
+coach-rs/overlay-tauri/src-tauri/target/
+.pytest_cache/

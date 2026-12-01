@@ -1,0 +1,28 @@
+[package]
+name = "lol-coach-overlay"
+version = "0.1.0"
+edition = "2021"
+description = "Always-on-top overlay for lol-coach; spawns the Python engine (overlay_engine.py) and speaks tips via edge-tts WSS + rodio"
+
+[dependencies]
+egui = { version = "0.31", default-features = false, features = ["default_fonts"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+rodio = { version = "0.19", default-features = false, features = ["minimp3"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_UI_HiDpi"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+
+[dev-dependencies]
+# only for examples/fpsgame.rs (GPU-bound test load); the overlay itself uses no GPU
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+
+[features]
+# build with --features console to keep a console window (logs on stderr)
+console = []
