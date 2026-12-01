@@ -1,0 +1,146 @@
+﻿{
+    "label":  "oldprofile",
+    "exe":  "C:/Users/xuanc/AppData/Local/Temp/claude/perfwork/target_oldprofile/release/lol-coach-overlay-tauri.exe",
+    "exe_bytes":  12315648,
+    "when":  "2026-12-01T12:21:42+07:00",
+    "cores":  12,
+    "seconds":  10,
+    "engine":  false,
+    "scenarios":  [
+                      {
+                          "name":  "idle",
+                          "median":  {
+                                         "rss_tree_mb":  431.4,
+                                         "private_tree_mb":  225.4,
+                                         "rss_exe_mb":  22.7,
+                                         "rss_webview_mb":  408.7,
+                                         "cpu_tree_pct":  0.038,
+                                         "procs":  9,
+                                         "dom_nodes":  52,
+                                         "js_heap_mb":  4.98
+                                     },
+                          "samples":  [
+                                          {
+                                              "rss_tree_mb":  440.8,
+                                              "private_tree_mb":  227.4,
+                                              "rss_exe_mb":  31.5,
+                                              "rss_webview_mb":  409.3,
+                                              "cpu_tree_pct":  0.089,
+                                              "procs":  9,
+                                              "dom_nodes":  52,
+                                              "js_heap_mb":  4.98
+                                          },
+                                          {
+                                              "rss_tree_mb":  427.8,
+                                              "private_tree_mb":  219.2,
+                                              "rss_exe_mb":  22.6,
+                                              "rss_webview_mb":  405.1,
+                                              "cpu_tree_pct":  0.038,
+                                              "procs":  9,
+                                              "dom_nodes":  52,
+                                              "js_heap_mb":  4.98
+                                          },
+                                          {
+                                              "rss_tree_mb":  431.4,
+                                              "private_tree_mb":  225.4,
+                                              "rss_exe_mb":  22.7,
+                                              "rss_webview_mb":  408.7,
+                                              "cpu_tree_pct":  0.025,
+                                              "procs":  9,
+                                              "dom_nodes":  52,
+                                              "js_heap_mb":  5.03
+                                          }
+                                      ]
+                      },
+                      {
+                          "name":  "demo",
+                          "median":  {
+                                         "rss_tree_mb":  454.3,
+                                         "private_tree_mb":  263.1,
+                                         "rss_exe_mb":  23.5,
+                                         "rss_webview_mb":  430.9,
+                                         "cpu_tree_pct":  0.076,
+                                         "procs":  9,
+                                         "dom_nodes":  103,
+                                         "js_heap_mb":  5.55
+                                     },
+                          "samples":  [
+                                          {
+                                              "rss_tree_mb":  454.3,
+                                              "private_tree_mb":  266.7,
+                                              "rss_exe_mb":  23.4,
+                                              "rss_webview_mb":  430.9,
+                                              "cpu_tree_pct":  0.076,
+                                              "procs":  9,
+                                              "dom_nodes":  103,
+                                              "js_heap_mb":  5.55
+                                          },
+                                          {
+                                              "rss_tree_mb":  451.5,
+                                              "private_tree_mb":  263.1,
+                                              "rss_exe_mb":  23.6,
+                                              "rss_webview_mb":  427.9,
+                                              "cpu_tree_pct":  0.089,
+                                              "procs":  9,
+                                              "dom_nodes":  103,
+                                              "js_heap_mb":  5.55
+                                          },
+                                          {
+                                              "rss_tree_mb":  455.1,
+                                              "private_tree_mb":  260.4,
+                                              "rss_exe_mb":  23.5,
+                                              "rss_webview_mb":  431.6,
+                                              "cpu_tree_pct":  0.038,
+                                              "procs":  9,
+                                              "dom_nodes":  103,
+                                              "js_heap_mb":  5.55
+                                          }
+                                      ]
+                      },
+                      {
+                          "name":  "burst",
+                          "median":  {
+                                         "rss_tree_mb":  495,
+                                         "private_tree_mb":  267.9,
+                                         "rss_exe_mb":  23.9,
+                                         "rss_webview_mb":  471,
+                                         "cpu_tree_pct":  0.113,
+                                         "procs":  9,
+                                         "dom_nodes":  140,
+                                         "js_heap_mb":  7.02
+                                     },
+                          "samples":  [
+                                          {
+                                              "rss_tree_mb":  496.3,
+                                              "private_tree_mb":  270.3,
+                                              "rss_exe_mb":  23.9,
+                                              "rss_webview_mb":  472.4,
+                                              "cpu_tree_pct":  0.114,
+                                              "procs":  9,
+                                              "dom_nodes":  140,
+                                              "js_heap_mb":  7.03
+                                          },
+                                          {
+                                              "rss_tree_mb":  495,
+                                              "private_tree_mb":  267.9,
+                                              "rss_exe_mb":  24,
+                                              "rss_webview_mb":  471,
+                                              "cpu_tree_pct":  0.113,
+                                              "procs":  9,
+                                              "dom_nodes":  140,
+                                              "js_heap_mb":  6.94
+                                          },
+                                          {
+                                              "rss_tree_mb":  485.9,
+                                              "private_tree_mb":  255.5,
+                                              "rss_exe_mb":  23.9,
+                                              "rss_webview_mb":  462,
+                                              "cpu_tree_pct":  0.013,
+                                              "procs":  9,
+                                              "dom_nodes":  140,
+                                              "js_heap_mb":  7.02
+                                          }
+                                      ]
+                      }
+                  ]
+}

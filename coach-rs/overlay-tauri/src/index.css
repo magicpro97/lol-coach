@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * HIỆU NĂNG: không backdrop-filter, không filter: blur, không animation lặp, không will-change thường trực.
+ * "Kính mờ" Hextech = gradient bán trong suốt + viền vàng + highlight trong (inset) — chỉ vẽ lại khi DOM đổi.
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  display: inline-block; /* co theo nội dung -> đo kích thước để cửa sổ vừa khít */
+  width: max-content; /* không bị bó theo bề rộng cửa sổ hiện tại */
+}
+
+@layer components {
+  .hx-panel {
+    --a: 0.78;
+    position: relative;
+    border-radius: 10px;
+    border: 1px solid rgba(200, 170, 110, 0.55);
+    background:
+      linear-gradient(180deg, rgba(240, 230, 210, 0.07) 0%, rgba(240, 230, 210, 0) 38%),
+      linear-gradient(160deg, rgba(9, 20, 40, var(--a)) 0%, rgba(1, 10, 19, var(--a)) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(240, 230, 210, 0.12),
+      inset 0 0 0 1px rgba(1, 10, 19, 0.55);
+  }
+
+  /* đường kẻ vàng mảnh phía dưới header (tĩnh) */
+  .hx-rule {
+    height: 1px;
+    background: linear-gradient(90deg, rgba(200, 170, 110, 0) 0%, rgba(200, 170, 110, 0.7) 50%, rgba(200, 170, 110, 0) 100%);
+  }
+
+  .hx-btn {
+    @apply inline-flex items-center justify-center gap-1 rounded-md px-2 h-[26px] text-[13px] font-semibold leading-none;
+    color: #f0e6d2;
+    border: 1px solid rgba(200, 170, 110, 0.45);
+    background: linear-gradient(180deg, rgba(30, 40, 45, 0.9) 0%, rgba(10, 20, 30, 0.9) 100%);
+    transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+  }
+  .hx-btn:hover {
+    border-color: #c8aa6e;
+    color: #fff;
+  }
+  .hx-btn:active {
+    background: linear-gradient(180deg, rgba(10, 20, 30, 0.95) 0%, rgba(30, 40, 45, 0.95) 100%);
+  }
+  .hx-btn.primary {
+    border-color: rgba(10, 200, 185, 0.65);
+    color: #cdfaf6;
+  }
+  .hx-btn.icon {
+    @apply px-0 w-[26px] text-[15px];
+  }
+
+  .tip-line {
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.95),
+      0 0 1px rgba(0, 0, 0, 0.9);
+  }
+
+  /* mỗi tip tối đa 3 dòng -> chiều cao log có giới hạn */
+  .tip-clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .ent {
+    font-weight: 700;
+    font-size: var(--fs-entity, 21px);
+  }
+  .ent-item { color: #ffd700; }
+  .ent-champion { color: #58d6ff; }
+  .ent-objective { color: #ff5c7a; }
+  .ent-spell { color: #7cff8a; }
+
+  /* hiệu ứng xuất hiện MỘT LẦN cho tip mới (180 ms rồi dừng hẳn) */
+  .tip-enter {
+    animation: tip-in 180ms ease-out 1 both;
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip-enter {
+    animation: none;
+  }
+}

@@ -1,0 +1,300 @@
+{
+ "format": 1,
+ "module": "aram_mayhem",
+ "scenario": "jinx_kiwi_inline",
+ "source": "aram_mayhem.py sha1=3c3b0999344a",
+ "setup": {
+  "clock0": 1000.0,
+  "clock": "1000 + gameTime",
+  "champ": "Jinx",
+  "ocr_async": false,
+  "builds": false
+ },
+ "ticks": [
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 10.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 3
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 3
+     }
+    ]
+   },
+   "command": null,
+   "detect": [
+    "ARAM Hỗn Loạn với Jinx (bậc B). Tôi sẽ đọc thẻ lõi ở các cấp 3, 7, 11, 15; bấm OCR hoặc gõ tên thẻ.",
+    "Lõi cấp 3: Thẻ trái, Deft, hợp tướng nhất vì tăng tốc đánh; thẻ phải, Typhoon, xếp sau vì dựa vào đòn đánh thường; thẻ giữa, Witchful Thinking, thấp hơn vì tăng sức mạnh phép không hợp tướng. Hướng nên nhắm cho Jinx: chí mạng, ưu tiên chí mạng, tốc đánh, sức mạnh công kích. Điểm theo heuristic, không phải tỉ lệ thắng."
+   ],
+   "step": [
+    "ARAM Hỗn Loạn với Jinx (bậc B). Tôi sẽ đọc thẻ lõi ở các cấp 3, 7, 11, 15; bấm OCR hoặc gõ tên thẻ.",
+    "Lõi cấp 3: Thẻ trái, Deft, hợp tướng nhất vì tăng tốc đánh; thẻ phải, Typhoon, xếp sau vì dựa vào đòn đánh thường; thẻ giữa, Witchful Thinking, thấp hơn vì tăng sức mạnh phép không hợp tướng. Hướng nên nhắm cho Jinx: chí mạng, ưu tiên chí mạng, tốc đánh, sức mạnh công kích. Điểm theo heuristic, không phải tỉ lệ thắng."
+   ],
+   "ocr_names": [
+    "Deft",
+    "Witchful Thinking",
+    "Typhoon"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 40.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 3
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 3
+     }
+    ]
+   },
+   "command": {
+    "cmd": "ocr"
+   },
+   "detect": [],
+   "step": [],
+   "ocr_names": [
+    "Deft",
+    "Witchful Thinking",
+    "Typhoon"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 60.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 4
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 4
+     }
+    ]
+   },
+   "command": {
+    "cmd": "choose",
+    "which": "3"
+   },
+   "detect": [
+    "Đã ghi nhận Typhoon. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "step": [
+    "Đã ghi nhận Typhoon. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "ocr_names": [
+    "Deft",
+    "Witchful Thinking",
+    "Typhoon"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 400.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 7
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 7
+     }
+    ]
+   },
+   "command": null,
+   "detect": [
+    "Lõi cấp 7: Thẻ phải, It's Critical, hợp tướng nhất vì tăng chí mạng; thẻ trái, Leg Day, xếp sau vì tăng cơ động; thẻ giữa, Big Brain, thấp hơn vì tăng sức mạnh phép không hợp tướng. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "step": [
+    "Lõi cấp 7: Thẻ phải, It's Critical, hợp tướng nhất vì tăng chí mạng; thẻ trái, Leg Day, xếp sau vì tăng cơ động; thẻ giữa, Big Brain, thấp hơn vì tăng sức mạnh phép không hợp tướng. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "ocr_names": [
+    "Leg Day",
+    "Big Brain",
+    "It's Critical"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 402.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 7
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 7
+     }
+    ]
+   },
+   "command": null,
+   "detect": [],
+   "step": [],
+   "ocr_names": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 900.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 11
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 11
+     }
+    ]
+   },
+   "command": {
+    "cmd": "choose",
+    "which": "1"
+   },
+   "detect": [
+    "Đã ghi nhận Leg Day. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng.",
+    "Lõi cấp 11: Thẻ trái, Recursion, hợp tướng nhất vì giảm hồi chiêu; thẻ phải, Goredrink, xếp sau vì trung bình; thẻ giữa, Leg Day, thấp hơn vì trùng loại với lõi đã chọn. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "step": [
+    "Đã ghi nhận Leg Day. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng.",
+    "Lõi cấp 11: Thẻ trái, Recursion, hợp tướng nhất vì giảm hồi chiêu; thẻ phải, Goredrink, xếp sau vì trung bình; thẻ giữa, Leg Day, thấp hơn vì trùng loại với lõi đã chọn. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "ocr_names": [
+    "Recursion",
+    "Ngày Tập Chân",
+    "Goredrink"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1300.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 15
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 15
+     }
+    ]
+   },
+   "command": null,
+   "detect": [],
+   "step": [],
+   "ocr_names": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1302.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 15
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 15
+     }
+    ]
+   },
+   "command": null,
+   "detect": [],
+   "step": [],
+   "ocr_names": [
+    "Eureka",
+    "Dual Wield"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1330.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 15
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Jinx",
+      "level": 15
+     }
+    ]
+   },
+   "command": null,
+   "detect": [
+    "Chưa biết bạn chọn thẻ nào ở lần trước; gõ tên lõi đó khi tiện để tôi tính combo đúng.",
+    "Lõi cấp 15: Thẻ phải, Dual Wield, hợp tướng nhất vì hợp combo với Typhoon, tăng tốc đánh; thẻ trái, Eureka, thấp hơn vì tăng sức mạnh phép không hợp tướng. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "step": [
+    "Chưa biết bạn chọn thẻ nào ở lần trước; gõ tên lõi đó khi tiện để tôi tính combo đúng.",
+    "Lõi cấp 15: Thẻ phải, Dual Wield, hợp tướng nhất vì hợp combo với Typhoon, tăng tốc đánh; thẻ trái, Eureka, thấp hơn vì tăng sức mạnh phép không hợp tướng. Đang đi hướng on-hit: ưu tiên tốc đánh, hiệu ứng đòn đánh, chí mạng."
+   ],
+   "ocr_names": []
+  }
+ ],
+ "final": {
+  "picks": [
+   "Typhoon",
+   "LegDay"
+  ],
+  "levels_done": [
+   3,
+   7,
+   11,
+   15
+  ]
+ }
+}

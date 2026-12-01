@@ -1,0 +1,14 @@
+[package]
+name = "lc-coach"
+description = "Summoner's Rift in-game coach: role logic, enemy jungle tracker, tip selector (port of lol_coach.py)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lc-core.workspace = true
+lc-log.workspace = true
+lc-ddragon.workspace = true
+lc-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true

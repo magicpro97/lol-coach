@@ -1,0 +1,182 @@
+{
+ "format": 1,
+ "module": "aram_mayhem",
+ "scenario": "lux_kiwi_inline",
+ "source": "aram_mayhem.py sha1=3c3b0999344a",
+ "setup": {
+  "clock0": 1000.0,
+  "clock": "1000 + gameTime",
+  "champ": "Lux",
+  "ocr_async": false,
+  "builds": false
+ },
+ "ticks": [
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 5.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 3
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Lux",
+      "level": 3
+     }
+    ]
+   },
+   "command": null,
+   "detect": [
+    "ARAM Hỗn Loạn với Lux (bậc B). Tôi sẽ đọc thẻ lõi ở các cấp 3, 7, 11, 15; bấm OCR hoặc gõ tên thẻ.",
+    "Lõi cấp 3: Thẻ trái, Witchful Thinking, hợp tướng nhất vì tăng sức mạnh phép; thẻ phải, Deft, thấp hơn vì tăng tốc đánh không hợp tướng; thẻ giữa, Blunt Force, thấp hơn vì tăng sức mạnh công kích không hợp tướng. Hướng nên nhắm cho Lux: phép dồn, ưu tiên sức mạnh phép, xuyên kháng. Điểm theo heuristic, không phải tỉ lệ thắng."
+   ],
+   "step": [
+    "ARAM Hỗn Loạn với Lux (bậc B). Tôi sẽ đọc thẻ lõi ở các cấp 3, 7, 11, 15; bấm OCR hoặc gõ tên thẻ.",
+    "Lõi cấp 3: Thẻ trái, Witchful Thinking, hợp tướng nhất vì tăng sức mạnh phép; thẻ phải, Deft, thấp hơn vì tăng tốc đánh không hợp tướng; thẻ giữa, Blunt Force, thấp hơn vì tăng sức mạnh công kích không hợp tướng. Hướng nên nhắm cho Lux: phép dồn, ưu tiên sức mạnh phép, xuyên kháng. Điểm theo heuristic, không phải tỉ lệ thắng."
+   ],
+   "ocr_names": [
+    "Witchful Thinking",
+    "Blunt Force",
+    "Deft"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 8.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 3
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Lux",
+      "level": 3
+     }
+    ]
+   },
+   "command": {
+    "cmd": "choose",
+    "which": "2"
+   },
+   "detect": [
+    "Đã ghi nhận Blunt Force. Đang đi hướng phép dồn: ưu tiên sức mạnh phép, xuyên kháng."
+   ],
+   "step": [
+    "Đã ghi nhận Blunt Force. Đang đi hướng phép dồn: ưu tiên sức mạnh phép, xuyên kháng."
+   ],
+   "ocr_names": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 300.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 7
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Lux",
+      "level": 7
+     }
+    ]
+   },
+   "command": {
+    "cmd": "ocr"
+   },
+   "detect": [
+    "Lõi: Thẻ giữa, Eureka, hợp tướng nhất vì tăng sức mạnh phép, giảm hồi chiêu; thẻ phải, Big Brain, xếp sau vì tăng sức mạnh phép; thẻ trái, Recursion, thấp hơn vì ít điểm cộng hơn. Đang đi hướng phép dồn: ưu tiên sức mạnh phép, xuyên kháng."
+   ],
+   "step": [
+    "Lõi: Thẻ giữa, Eureka, hợp tướng nhất vì tăng sức mạnh phép, giảm hồi chiêu; thẻ phải, Big Brain, xếp sau vì tăng sức mạnh phép; thẻ trái, Recursion, thấp hơn vì ít điểm cộng hơn. Đang đi hướng phép dồn: ưu tiên sức mạnh phép, xuyên kháng."
+   ],
+   "ocr_names": [
+    "Recursion",
+    "Eureka",
+    "Big Brain"
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 301.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 7
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Lux",
+      "level": 7
+     }
+    ]
+   },
+   "command": null,
+   "detect": [],
+   "step": [],
+   "ocr_names": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 700.0,
+     "gameMode": "KIWI",
+     "mapNumber": 12
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "level": 11
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "championName": "Lux",
+      "level": 11
+     }
+    ]
+   },
+   "command": null,
+   "detect": [
+    "Chưa biết bạn chọn thẻ nào ở lần trước; gõ tên lõi đó khi tiện để tôi tính combo đúng.",
+    "Lõi cấp 11: Thẻ giữa, Sonic Boom, hợp tướng nhất vì tướng có kỹ năng hồi máu hoặc khiên cho đồng minh, tăng hồi máu và lá chắn; thẻ trái, First-Aid Kit, xếp sau vì tăng hồi máu và lá chắn; thẻ phải, Protein Shake, thấp hơn vì ít điểm cộng hơn. Đang đi hướng phép dồn: ưu tiên sức mạnh phép, xuyên kháng."
+   ],
+   "step": [
+    "Chưa biết bạn chọn thẻ nào ở lần trước; gõ tên lõi đó khi tiện để tôi tính combo đúng.",
+    "Lõi cấp 11: Thẻ giữa, Sonic Boom, hợp tướng nhất vì tướng có kỹ năng hồi máu hoặc khiên cho đồng minh, tăng hồi máu và lá chắn; thẻ trái, First-Aid Kit, xếp sau vì tăng hồi máu và lá chắn; thẻ phải, Protein Shake, thấp hơn vì ít điểm cộng hơn. Đang đi hướng phép dồn: ưu tiên sức mạnh phép, xuyên kháng."
+   ],
+   "ocr_names": [
+    "First-Aid Kit",
+    "Sonic Boom",
+    "Protein Shake"
+   ]
+  }
+ ],
+ "final": {
+  "picks": [
+   "BluntForce"
+  ],
+  "levels_done": [
+   3,
+   7,
+   11
+  ]
+ }
+}

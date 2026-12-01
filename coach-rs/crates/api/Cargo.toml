@@ -1,0 +1,19 @@
+[package]
+name = "lc-api"
+description = "Riot Live Client Data API (127.0.0.1:2999) + League Client (LCU) GET-only client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lc-core.workspace = true
+lc-log.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+
+# process_cmdlines: Toolhelp snapshot + NtQueryInformationProcess (no PowerShell, no console window).
+# Same windows-sys version as lc-ui (already in Cargo.lock); features are additive.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Wdk_System_Threading"] }

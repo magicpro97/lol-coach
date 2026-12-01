@@ -1,0 +1,1002 @@
+{
+ "format": 1,
+ "module": "draft_coach",
+ "scenario": "demo_mini_db",
+ "source": "draft_coach.py sha1=a96074eaa586",
+ "setup": {
+  "champdb": "mini"
+ },
+ "ticks": [
+  {
+   "input": {
+    "clock": 0.0,
+    "phase": "ChampSelect",
+    "session": {
+     "gameId": 1,
+     "localPlayerCellId": 0,
+     "myTeam": [
+      {
+       "cellId": 0,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "middle",
+       "summonerId": 1000,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 1,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "top",
+       "summonerId": 1001,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 2,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "jungle",
+       "summonerId": 1002,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 3,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "bottom",
+       "summonerId": 1003,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 4,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "utility",
+       "summonerId": 1004,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "theirTeam": [
+      {
+       "cellId": 5,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1005,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 6,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1006,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 7,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1007,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 8,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1008,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 9,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1009,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "actions": [
+      [
+       {
+        "id": 1,
+        "actorCellId": 0,
+        "type": "ban",
+        "championId": 0,
+        "completed": false,
+        "isInProgress": true
+       }
+      ]
+     ],
+     "bans": {
+      "myTeamBans": [],
+      "theirTeamBans": [],
+      "numBans": 0
+     },
+     "timer": {
+      "phase": "BAN_PICK",
+      "adjustedTimeLeftInPhase": 27000
+     },
+     "benchEnabled": false,
+     "benchChampions": [],
+     "chatDetails": {
+      "multiUserChatId": "room1"
+     }
+    }
+   },
+   "command": null,
+   "detect": [
+    "Gợi ý cấm: Ahri hoặc Zed. Ahri đang S+ ở đường giữa bản 26.23."
+   ],
+   "step": [
+    "Gợi ý cấm: Ahri hoặc Zed. Ahri đang S+ ở đường giữa bản 26.23."
+   ]
+  },
+  {
+   "input": {
+    "clock": 3.0,
+    "phase": "ChampSelect",
+    "session": {
+     "gameId": 1,
+     "localPlayerCellId": 0,
+     "myTeam": [
+      {
+       "cellId": 0,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "middle",
+       "summonerId": 1000,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 1,
+       "championId": 54,
+       "championPickIntent": 0,
+       "assignedPosition": "top",
+       "summonerId": 1001,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 2,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "jungle",
+       "summonerId": 1002,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 3,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "bottom",
+       "summonerId": 1003,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 4,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "utility",
+       "summonerId": 1004,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "theirTeam": [
+      {
+       "cellId": 5,
+       "championId": 238,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1005,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 6,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1006,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 7,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1007,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 8,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1008,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 9,
+       "championId": 16,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1009,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "actions": [
+      [
+       {
+        "id": 1,
+        "actorCellId": 0,
+        "type": "ban",
+        "championId": 99,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 2,
+        "actorCellId": 1,
+        "type": "pick",
+        "championId": 54,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 3,
+        "actorCellId": 5,
+        "type": "pick",
+        "championId": 238,
+        "completed": true,
+        "isInProgress": false
+       },
+       {
+        "id": 4,
+        "actorCellId": 9,
+        "type": "pick",
+        "championId": 16,
+        "completed": true,
+        "isInProgress": false
+       }
+      ]
+     ],
+     "bans": {
+      "myTeamBans": [],
+      "theirTeamBans": [],
+      "numBans": 0
+     },
+     "timer": {
+      "phase": "BAN_PICK",
+      "adjustedTimeLeftInPhase": 25000
+     },
+     "benchEnabled": false,
+     "benchChampions": [],
+     "chatDetails": {
+      "multiUserChatId": "room1"
+     }
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "clock": 6.0,
+    "phase": "ChampSelect",
+    "session": {
+     "gameId": 1,
+     "localPlayerCellId": 0,
+     "myTeam": [
+      {
+       "cellId": 0,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "middle",
+       "summonerId": 1000,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 1,
+       "championId": 54,
+       "championPickIntent": 0,
+       "assignedPosition": "top",
+       "summonerId": 1001,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 2,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "jungle",
+       "summonerId": 1002,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 3,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "bottom",
+       "summonerId": 1003,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 4,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "utility",
+       "summonerId": 1004,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "theirTeam": [
+      {
+       "cellId": 5,
+       "championId": 238,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1005,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 6,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1006,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 7,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1007,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 8,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1008,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 9,
+       "championId": 16,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1009,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "actions": [
+      [
+       {
+        "id": 1,
+        "actorCellId": 0,
+        "type": "ban",
+        "championId": 99,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 2,
+        "actorCellId": 1,
+        "type": "pick",
+        "championId": 54,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 3,
+        "actorCellId": 5,
+        "type": "pick",
+        "championId": 238,
+        "completed": true,
+        "isInProgress": false
+       },
+       {
+        "id": 4,
+        "actorCellId": 9,
+        "type": "pick",
+        "championId": 16,
+        "completed": true,
+        "isInProgress": false
+       }
+      ]
+     ],
+     "bans": {
+      "myTeamBans": [],
+      "theirTeamBans": [],
+      "numBans": 0
+     },
+     "timer": {
+      "phase": "BAN_PICK",
+      "adjustedTimeLeftInPhase": 25000
+     },
+     "benchEnabled": false,
+     "benchChampions": [],
+     "chatDetails": {
+      "multiUserChatId": "room1"
+     }
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "clock": 14.0,
+    "phase": "ChampSelect",
+    "session": {
+     "gameId": 1,
+     "localPlayerCellId": 0,
+     "myTeam": [
+      {
+       "cellId": 0,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "middle",
+       "summonerId": 1000,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 1,
+       "championId": 54,
+       "championPickIntent": 0,
+       "assignedPosition": "top",
+       "summonerId": 1001,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 2,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "jungle",
+       "summonerId": 1002,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 3,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "bottom",
+       "summonerId": 1003,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 4,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "utility",
+       "summonerId": 1004,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "theirTeam": [
+      {
+       "cellId": 5,
+       "championId": 238,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1005,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 6,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1006,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 7,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1007,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 8,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1008,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 9,
+       "championId": 16,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1009,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "actions": [
+      [
+       {
+        "id": 1,
+        "actorCellId": 0,
+        "type": "ban",
+        "championId": 99,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 2,
+        "actorCellId": 1,
+        "type": "pick",
+        "championId": 54,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 3,
+        "actorCellId": 5,
+        "type": "pick",
+        "championId": 238,
+        "completed": true,
+        "isInProgress": false
+       },
+       {
+        "id": 4,
+        "actorCellId": 9,
+        "type": "pick",
+        "championId": 16,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 5,
+        "actorCellId": 0,
+        "type": "pick",
+        "championId": 0,
+        "completed": false,
+        "isInProgress": true
+       }
+      ]
+     ],
+     "bans": {
+      "myTeamBans": [],
+      "theirTeamBans": [],
+      "numBans": 0
+     },
+     "timer": {
+      "phase": "BAN_PICK",
+      "adjustedTimeLeftInPhase": 15000
+     },
+     "benchEnabled": false,
+     "benchChampions": [],
+     "chatDetails": {
+      "multiUserChatId": "room1"
+     }
+    }
+   },
+   "command": null,
+   "detect": [
+    "Đến lượt bạn chọn, còn 15 giây. Địch có Zed đường giữa (đoán theo tướng). Nên cân nhắc Lissandra, theo bảng tay: R tự đóng băng, khống chế khi Zed lao vào; hoặc Malzahar, Vex. Hợp đội: Orianna, lao vào + bóng với Malphite. Malphite: Đặt bóng lên Malphite bằng E, Malphite R lao vào thì Orianna R kéo gom."
+   ],
+   "step": [
+    "Đến lượt bạn chọn, còn 15 giây. Địch có Zed đường giữa (đoán theo tướng). Nên cân nhắc Lissandra, theo bảng tay: R tự đóng băng, khống chế khi Zed lao vào; hoặc Malzahar, Vex. Hợp đội: Orianna, lao vào + bóng với Malphite. Malphite: Đặt bóng lên Malphite bằng E, Malphite R lao vào thì Orianna R kéo gom."
+   ]
+  },
+  {
+   "input": {
+    "clock": 20.0,
+    "phase": "ChampSelect",
+    "session": {
+     "gameId": 1,
+     "localPlayerCellId": 0,
+     "myTeam": [
+      {
+       "cellId": 0,
+       "championId": 157,
+       "championPickIntent": 0,
+       "assignedPosition": "middle",
+       "summonerId": 1000,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 1,
+       "championId": 54,
+       "championPickIntent": 0,
+       "assignedPosition": "top",
+       "summonerId": 1001,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 2,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "jungle",
+       "summonerId": 1002,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 3,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "bottom",
+       "summonerId": 1003,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 4,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "utility",
+       "summonerId": 1004,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "theirTeam": [
+      {
+       "cellId": 5,
+       "championId": 238,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1005,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 6,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1006,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 7,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1007,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 8,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1008,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 9,
+       "championId": 16,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1009,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "actions": [
+      [
+       {
+        "id": 1,
+        "actorCellId": 0,
+        "type": "ban",
+        "championId": 99,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 2,
+        "actorCellId": 1,
+        "type": "pick",
+        "championId": 54,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 3,
+        "actorCellId": 5,
+        "type": "pick",
+        "championId": 238,
+        "completed": true,
+        "isInProgress": false
+       },
+       {
+        "id": 4,
+        "actorCellId": 9,
+        "type": "pick",
+        "championId": 16,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 5,
+        "actorCellId": 0,
+        "type": "pick",
+        "championId": 157,
+        "completed": true,
+        "isInProgress": false
+       }
+      ]
+     ],
+     "bans": {
+      "myTeamBans": [],
+      "theirTeamBans": [],
+      "numBans": 0
+     },
+     "timer": {
+      "phase": "BAN_PICK",
+      "adjustedTimeLeftInPhase": 25000
+     },
+     "benchEnabled": false,
+     "benchChampions": [],
+     "chatDetails": {
+      "multiUserChatId": "room1"
+     }
+    }
+   },
+   "command": null,
+   "detect": [
+    "Bạn đã chốt Yasuo, đối đầu Zed. Phối hợp với Malphite: Malphite R hất tung cả nhóm, Yasuo R ngay sau đó giữ họ trên không."
+   ],
+   "step": [
+    "Bạn đã chốt Yasuo, đối đầu Zed. Phối hợp với Malphite: Malphite R hất tung cả nhóm, Yasuo R ngay sau đó giữ họ trên không."
+   ]
+  },
+  {
+   "input": {
+    "clock": 40.0,
+    "phase": "ChampSelect",
+    "session": {
+     "gameId": 1,
+     "localPlayerCellId": 0,
+     "myTeam": [
+      {
+       "cellId": 0,
+       "championId": 157,
+       "championPickIntent": 0,
+       "assignedPosition": "middle",
+       "summonerId": 1000,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 1,
+       "championId": 54,
+       "championPickIntent": 0,
+       "assignedPosition": "top",
+       "summonerId": 1001,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 2,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "jungle",
+       "summonerId": 1002,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 3,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "bottom",
+       "summonerId": 1003,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 4,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "utility",
+       "summonerId": 1004,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "theirTeam": [
+      {
+       "cellId": 5,
+       "championId": 238,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1005,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 6,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1006,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 7,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1007,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 8,
+       "championId": 0,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1008,
+       "spell1Id": 0,
+       "spell2Id": 0
+      },
+      {
+       "cellId": 9,
+       "championId": 16,
+       "championPickIntent": 0,
+       "assignedPosition": "",
+       "summonerId": 1009,
+       "spell1Id": 0,
+       "spell2Id": 0
+      }
+     ],
+     "actions": [
+      [
+       {
+        "id": 1,
+        "actorCellId": 0,
+        "type": "ban",
+        "championId": 99,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 2,
+        "actorCellId": 1,
+        "type": "pick",
+        "championId": 54,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 3,
+        "actorCellId": 5,
+        "type": "pick",
+        "championId": 238,
+        "completed": true,
+        "isInProgress": false
+       },
+       {
+        "id": 4,
+        "actorCellId": 9,
+        "type": "pick",
+        "championId": 16,
+        "completed": true,
+        "isInProgress": false
+       }
+      ],
+      [
+       {
+        "id": 5,
+        "actorCellId": 0,
+        "type": "pick",
+        "championId": 157,
+        "completed": true,
+        "isInProgress": false
+       }
+      ]
+     ],
+     "bans": {
+      "myTeamBans": [],
+      "theirTeamBans": [],
+      "numBans": 0
+     },
+     "timer": {
+      "phase": "FINALIZATION",
+      "adjustedTimeLeftInPhase": 25000
+     },
+     "benchEnabled": false,
+     "benchChampions": [],
+     "chatDetails": {
+      "multiUserChatId": "room1"
+     }
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "clock": 60.0,
+    "phase": "InProgress",
+    "session": null
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  }
+ ],
+ "final": {}
+}

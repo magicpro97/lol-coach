@@ -1,0 +1,3 @@
+# No MSVC Build Tools on this machine: use the GNU host toolchain (+ llvm-mingw linker).
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnu"

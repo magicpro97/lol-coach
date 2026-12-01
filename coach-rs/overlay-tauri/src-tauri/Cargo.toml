@@ -1,0 +1,59 @@
+[package]
+name = "lol-coach-overlay-tauri"
+version = "0.1.0"
+edition = "2021"
+description = "Overlay lol-coach (Tauri v2 + React): engine Rust in-process (crate lol-coach), TTS Piper vi-VN, chống capture, click-through"
+publish = false
+
+# Standalone: nằm trong thư mục coach-rs/ nhưng KHÔNG thuộc workspace coach-rs.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# "rc": Arc<TipOut>/Arc<[Card]> serialize thẳng (không clone cả danh sách tip khi snapshot)
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+# Engine IN-PROCESS: crate `lol-coach` (coach-rs/app, lib `lol_coach`): Engine/CommandSender/EngineEvent, sys
+# (single instance, BELOW_NORMAL). Không còn Python, không tiến trình engine riêng.
+lol-coach = { path = "../../app" }
+lc-core = { path = "../../crates/core" }
+# log ISO 8601 + panic hook (cùng file với engine)
+lc-log = { path = "../../crates/log" }
+# TTS: giọng Piper vi-VN chạy trên máy (engine gọi qua trait Speaker); overlay chỉ dựng Tts kèm `report` -> tip
+lc-tts = { path = "../../crates/tts" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# provider ring mặc định cho rustls (reqwest/tungstenite trong engine + TTS)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_Threading",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+] }
+# tự phục hồi WebView2 (recover.rs): ICoreWebView2::add_ProcessFailed. CÙNG phiên bản tauri-runtime-wry/wry đang dùng
+# (Cargo.lock: webview2-com 0.39.1, windows-core 0.62.2) -> không thêm bản sao crate nào.
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[features]
+# build với --features console để giữ cửa sổ console (log ra stderr)
+console = []
+
+# Giống [profile.release] của workspace coach-rs (kiểu dbx). Overlay chỉ là UI keo + Win32 + TTS: "s" đủ nhanh.
+# panic = "abort": main.rs cài panic hook ghi log ISO trước khi abort; Job object (win::kill_children_on_exit)
+# bảo đảm engine Python + msedgewebview2 không mồ côi khi abort (Drop không chạy).
+[profile.release]
+panic = "abort"
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"
+
+[profile.dev.package."*"]
+debug = "line-tables-only"

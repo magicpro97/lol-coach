@@ -1,0 +1,16 @@
+[package]
+name = "lc-knowledge"
+description = "Champion knowledge base: SQLite (rusqlite, FTS5) + lexical/vector search (port of draft_search.py)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lc-core.workspace = true
+lc-log.workspace = true
+lc-ddragon.workspace = true
+rusqlite.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true

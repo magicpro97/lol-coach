@@ -1,0 +1,9 @@
+# Giống overlay-rs: toolchain GNU (coach-rs/rust-toolchain.toml) + linker llvm-mingw (C:\llvm-mingw\bin trong PATH),
+# dùng lại shim libgcc của overlay-rs (overlay-rs/.cargo/make-shim.sh).
+# Target dir riêng (src-tauri/target) để không đụng target của workspace coach-rs. Build với CARGO_TARGET_DIR đã unset.
+[build]
+target-dir = "target"
+
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+rustflags = ["-L", "native=C:/Users/xuanc/lol-coach/overlay-rs/.cargo/mingw-shim"]

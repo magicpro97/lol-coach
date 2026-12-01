@@ -1,0 +1,6066 @@
+{
+ "format": 1,
+ "module": "lol_coach",
+ "scenario": "attach_mid_game",
+ "source": "lol_coach.py sha1=40a311a87065",
+ "setup": {
+  "habits": []
+ },
+ "ticks": [
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 840.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Rừng Graves: dọn nhanh, cướp bãi địch khi biết vị trí rừng địch, nạp đạn trước mỗi lần vào gank.",
+    "Kiểu gank đấu sĩ: đánh tay đôi được, ép Tốc Biến rồi bám đuổi, gank được cả đường trên.",
+    "Khái niệm macro: Đi rừng: giữ một lượt Trừng Phạt khi gần Rồng, Sứ Giả hoặc Baron.",
+    "Mở màn: chọn hướng dọn rừng kết thúc ở phía đường có lợi thế để gank cấp 3, nhờ đường gần hỗ trợ bãi đầu.",
+    "Trừng Phạt: giữ một lượt khi gần Rồng, Sứ Giả hoặc Baron. Có 2 lượt, mỗi lượt hồi 90 giây.",
+    "Bạn là phe xanh, Graves, lộ trình gợi ý dọn đủ 6 bãi: Đỏ, Đá, Chim, Sói, Xanh, Ếch, rồi Cua. Xong vòng đầu khoảng 3:00 phía đường trên, gank đầu ở đường trên.",
+    "Cấp 3 rồi, cửa gank đầu: chọn đường có lính đẩy về phía đồng đội. Không có cơ hội thì ăn Cua.",
+    "Cua sông ra lúc 3:30. Chỉ tranh Cua khi đường giữa và đường gần có ưu thế, thua người thì nhường.",
+    "Đầu trận: dọn bãi liên tục, đừng đứng chờ ở lane quá 15 giây, mỗi lần gank hỏng là mất một bãi.",
+    "Còn 60 giây ra Sứ Giả. Dọn bãi phía đó, cắm mắt, giữ Trừng Phạt.",
+    "Cấp 6 rồi, nhớ nâng chiêu cuối. Đây là cửa gank mạnh: ưu tiên đường đồng đội có khống chế.",
+    "Điểm tầm nhìn đang thấp (0). Nhớ cắm mắt trước khi đẩy cao.",
+    "Rồng đang có trên bản đồ. Gọi đường gần đẩy lính, cắm mắt rồi mới đánh."
+   ],
+   "step": [
+    "Còn 60 giây ra Sứ Giả. Dọn bãi phía đó, cắm mắt, giữ Trừng Phạt."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 850.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Giữa trận: gom team quanh mục tiêu sắp ra, dọn bãi phía đó, không xâm lấn khi chưa thấy rừng địch."
+   ],
+   "step": [
+    "Khái niệm macro: Đi rừng: mỗi lần gank hỏng là mất một bãi, chỉ gank khi lính đẩy về phía đồng đội."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 860.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Chưa thấy rừng địch lộ lần nào; coi chừng cả hai phía."
+   ],
+   "step": [
+    "Mở màn: chọn hướng dọn rừng kết thúc ở phía đường có lợi thế để gank cấp 3, nhờ đường gần hỗ trợ bãi đầu."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 870.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": [
+    "Đầu trận: dọn bãi liên tục, đừng đứng chờ ở lane quá 15 giây, mỗi lần gank hỏng là mất một bãi."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 880.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": [
+    "Giữa trận: gom team quanh mục tiêu sắp ra, dọn bãi phía đó, không xâm lấn khi chưa thấy rừng địch."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 890.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Giờ hồi bãi: bãi nhỏ 135 giây, bùa 5 phút, Cua 150 giây sau khi bị ăn. Nhớ giờ dọn để quay lại đúng lúc."
+   ],
+   "step": [
+    "Rừng Graves: dọn nhanh, cướp bãi địch khi biết vị trí rừng địch, nạp đạn trước mỗi lần vào gank."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 900.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "CS rừng đang 2.0 mỗi phút: phút 15 chuẩn khoảng 85, mới có 30. Dọn bãi trên đường đi gank."
+   ],
+   "step": [
+    "Kiểu gank đấu sĩ: đánh tay đôi được, ép Tốc Biến rồi bám đuổi, gank được cả đường trên."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 910.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": [
+    "Giờ hồi bãi: bãi nhỏ 135 giây, bùa 5 phút, Cua 150 giây sau khi bị ăn. Nhớ giờ dọn để quay lại đúng lúc."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 920.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "CS rừng địch đứng 80 giây: khả năng đang ở một đường, gank phía ngược lại."
+   ],
+   "step": [
+    "CS rừng địch đứng 80 giây: khả năng đang ở một đường, gank phía ngược lại."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 930.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Dọn bãi: dùng chiêu diện rộng trúng cả bãi, đánh thường xen giữa các chiêu, kéo quái nhỏ về một chỗ."
+   ],
+   "step": [
+    "Dọn bãi: dùng chiêu diện rộng trúng cả bãi, đánh thường xen giữa các chiêu, kéo quái nhỏ về một chỗ."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 940.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 950.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 960.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Bùa Đỏ làm chậm và thiêu đốt, gank khi đang có Đỏ. Bùa Xanh hồi năng lượng và giảm hồi chiêu, giữ để dọn nhanh."
+   ],
+   "step": [
+    "Bùa Đỏ làm chậm và thiêu đốt, gank khi đang có Đỏ. Bùa Xanh hồi năng lượng và giảm hồi chiêu, giữ để dọn nhanh."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 970.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 980.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 990.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Đi gank thì dọn bãi nằm trên đường đi trước. Đừng bỏ bãi dở dang, quái hồi đầy máu là mất thời gian."
+   ],
+   "step": [
+    "Đi gank thì dọn bãi nằm trên đường đi trước. Đừng bỏ bãi dở dang, quái hồi đầy máu là mất thời gian."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1000.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1010.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1020.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Cua cho tầm nhìn sông và tốc chạy: lấy Cua phía mục tiêu sắp ra, hoặc phía ngược với rừng địch vừa lộ."
+   ],
+   "step": [
+    "Cua cho tầm nhìn sông và tốc chạy: lấy Cua phía mục tiêu sắp ra, hoặc phía ngược với rừng địch vừa lộ."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1030.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1040.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1050.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Tránh đi bộ thừa: một vòng 6 bãi cho khoảng 529 tiền, rời rừng phải có lý do là gank, mục tiêu hoặc về nhà."
+   ],
+   "step": [
+    "Tránh đi bộ thừa: một vòng 6 bãi cho khoảng 529 tiền, rời rừng phải có lý do là gank, mục tiêu hoặc về nhà."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1060.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1070.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1080.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "6 phút rồi chưa tham gia giao tranh. Đẩy xong lính thì di chuyển ra cùng team.",
+    "Điểm tầm nhìn đang thấp (0). Nhớ cắm mắt trước khi đẩy cao."
+   ],
+   "step": [
+    "6 phút rồi chưa tham gia giao tranh. Đẩy xong lính thì di chuyển ra cùng team."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1090.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Darius đường trên địch không farm 250 giây: có thể đang roam hoặc đã về, báo đồng đội."
+   ],
+   "step": [
+    "Điểm tầm nhìn đang thấp (0). Nhớ cắm mắt trước khi đẩy cao."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1100.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": [
+    "Darius đường trên địch không farm 250 giây: có thể đang roam hoặc đã về, báo đồng đội."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1110.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Còn 90 giây ra Baron. Dọn bãi phía đó, cắm mắt, giữ Trừng Phạt."
+   ],
+   "step": [
+    "Còn 90 giây ra Baron. Dọn bãi phía đó, cắm mắt, giữ Trừng Phạt."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1120.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Đã 280 giây không thêm lính hay quái: đang đứng không farm, quay lại dọn bãi hoặc đẩy lính."
+   ],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1130.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1140.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1150.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Còn 50 giây ra Baron. Đẩy lính rồi cắm mắt quanh hang Baron."
+   ],
+   "step": [
+    "Còn 50 giây ra Baron. Đẩy lính rồi cắm mắt quanh hang Baron."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1160.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Điểm tầm nhìn đứng yên hơn 2 phút: dùng phụ kiện mắt hoặc mua thêm mắt."
+   ],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1170.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1180.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [],
+   "step": []
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1190.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "Nhìn bản đồ nhỏ một lượt."
+   ],
+   "step": [
+    "Nhìn bản đồ nhỏ một lượt."
+   ]
+  },
+  {
+   "input": {
+    "gameData": {
+     "gameTime": 1200.0,
+     "gameMode": "CLASSIC",
+     "mapNumber": 11
+    },
+    "activePlayer": {
+     "riotId": "Me#VN2",
+     "currentGold": 0.0
+    },
+    "allPlayers": [
+     {
+      "riotId": "Me#VN2",
+      "team": "ORDER",
+      "championName": "Graves",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     },
+     {
+      "riotId": "Top#VN2",
+      "team": "ORDER",
+      "championName": "Garen",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Mid#VN2",
+      "team": "ORDER",
+      "championName": "Ahri",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Adc#VN2",
+      "team": "ORDER",
+      "championName": "Jinx",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "Sup#VN2",
+      "team": "ORDER",
+      "championName": "Lulu",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "ETop#VN2",
+      "team": "CHAOS",
+      "championName": "Darius",
+      "position": "TOP",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EMid#VN2",
+      "team": "CHAOS",
+      "championName": "Zed",
+      "position": "MIDDLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "EAdc#VN2",
+      "team": "CHAOS",
+      "championName": "Caitlyn",
+      "position": "BOTTOM",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 40
+      }
+     },
+     {
+      "riotId": "ESup#VN2",
+      "team": "CHAOS",
+      "championName": "Thresh",
+      "position": "UTILITY",
+      "level": 5,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 5
+      }
+     },
+     {
+      "riotId": "EJg#VN2",
+      "team": "CHAOS",
+      "championName": "Lee Sin",
+      "position": "JUNGLE",
+      "level": 6,
+      "isDead": false,
+      "scores": {
+       "kills": 0,
+       "deaths": 0,
+       "assists": 0,
+       "creepScore": 30
+      }
+     }
+    ],
+    "events": {
+     "Events": []
+    }
+   },
+   "command": null,
+   "detect": [
+    "CS rừng đang 1.5 mỗi phút: phút 20 chuẩn khoảng 112, mới có 30. Dọn bãi trên đường đi gank.",
+    "Baron đang có trên bản đồ. Gọi đường gần đẩy lính, cắm mắt rồi mới đánh."
+   ],
+   "step": [
+    "Baron đang có trên bản đồ. Gọi đường gần đẩy lính, cắm mắt rồi mới đánh."
+   ]
+  }
+ ],
+ "final": {
+  "summary": "Thời lượng: 20.0p | KDA: 0/0/0 | CS/phút: 1.5 | Chết <=15p: 0 | Tầm nhìn: 0.0\nChết ở phút: không chết\nCS tệ nhất: phút 15-20 (0.0 lính/phút)\nRừng: mục tiêu (mình-địch) Rồng 0-0 | Tham gia giao tranh: 0% | CS/phút: 1.5 (chuẩn 5.5+)\nVán sau tập trung: Nhịp farm rừng chậm (1.5 -> 5.5+ CS/phút). Dọn bãi trên đường đi gank, đừng đứng chờ ở lane.",
+  "jungle_answer": "Rừng địch Lee Sin: có thể đang ở một đường (CS đứng 80 giây), 280 giây trước (độ tin thấp), 0/0/0, cấp 6."
+ }
+}

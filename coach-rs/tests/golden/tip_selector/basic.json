@@ -1,0 +1,106 @@
+{
+ "format": 1,
+ "module": "tip_selector",
+ "scenario": "basic",
+ "source": "tip_selector.py sha1=52f0af9b03a0",
+ "setup": {},
+ "ticks": [
+  {
+   "input": {
+    "t": 30.0,
+    "tips": [
+     "Đầu trận: farm đều",
+     "Còn 45 giây ra Rồng"
+    ],
+    "kinds": {}
+   },
+   "command": null,
+   "detect": [
+    "Đầu trận: farm đều",
+    "Còn 45 giây ra Rồng"
+   ],
+   "step": [
+    "Còn 45 giây ra Rồng"
+   ]
+  },
+  {
+   "input": {
+    "t": 31.0,
+    "tips": [
+     "Farm đều tay"
+    ],
+    "kinds": {}
+   },
+   "command": null,
+   "detect": [
+    "Farm đều tay"
+   ],
+   "step": []
+  },
+  {
+   "input": {
+    "t": 36.0,
+    "tips": [],
+    "kinds": {}
+   },
+   "command": null,
+   "detect": [],
+   "step": [
+    "Đầu trận: farm đều"
+   ]
+  },
+  {
+   "input": {
+    "t": 37.5,
+    "tips": [
+     "Chết 2 mạng, chơi chậm lại"
+    ],
+    "kinds": {
+     "Chết 2 mạng, chơi chậm lại": "death"
+    }
+   },
+   "command": null,
+   "detect": [
+    "Chết 2 mạng, chơi chậm lại"
+   ],
+   "step": [
+    "Chết 2 mạng, chơi chậm lại"
+   ]
+  },
+  {
+   "input": {
+    "t": 900.0,
+    "tips": [
+     "Còn 45 giây ra Rồng",
+     "Đẩy lính rồi về"
+    ],
+    "kinds": {}
+   },
+   "command": null,
+   "detect": [
+    "Còn 45 giây ra Rồng",
+    "Đẩy lính rồi về"
+   ],
+   "step": [
+    "Còn 45 giây ra Rồng"
+   ]
+  },
+  {
+   "input": {
+    "t": 1300.0,
+    "tips": [
+     "Còn 45 giây ra Rồng"
+    ],
+    "kinds": {}
+   },
+   "command": null,
+   "detect": [
+    "Còn 45 giây ra Rồng"
+   ],
+   "step": [
+    "Còn 45 giây ra Rồng"
+   ]
+  }
+ ],
+ "final": {}
+}

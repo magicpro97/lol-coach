@@ -1,0 +1,11 @@
+[package]
+name = "lc-core"
+description = "Shared types and contracts: GameSnapshot (Live Client allgamedata), Tip, Coach trait, Config, paths"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "lc-tts"
+description = "Vietnamese-only TTS: local Piper (vi_VN vais1000) via onnxruntime + espeak-ng, rodio playback, disk cache; edge-tts WSS fallback (off by default)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+lc-core.workspace = true
+lc-log.workspace = true
+tungstenite.workspace = true
+rustls.workspace = true
+rodio.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+# Piper inference: onnxruntime.dll loaded at runtime from %LOCALAPPDATA%\lol-coach\tts-models (no build-time download, no MSVC link)
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"] }
+# espeak-ng.dll (phonemizer) loaded at runtime from the same folder
+libloading = "0.8"
+unicode-normalization = "0.1"
+# one-time model download (pinned URLs + SHA-256), see models.rs
+reqwest.workspace = true
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+[dev-dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_ProcessStatus"] }

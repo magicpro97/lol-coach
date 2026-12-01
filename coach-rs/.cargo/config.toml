@@ -1,0 +1,16 @@
+# Same setup as overlay-rs: GNU toolchain (rust-toolchain.toml) linked by llvm-mingw
+# (C:\llvm-mingw\bin on PATH). Reuses overlay-rs's libgcc shim (see overlay-rs/.cargo/make-shim.sh).
+# Build with CARGO_TARGET_DIR unset so the target dir below is used.
+[build]
+target-dir = "target"
+
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+rustflags = ["-L", "native=C:/Users/xuanc/lol-coach/overlay-rs/.cargo/mingw-shim"]
+
+# Tăng tốc build (TUỲ CHỌN, kiểu .cargo/config.toml của dbx; KHÔNG bật mặc định):
+# * lld: ĐÃ dùng sẵn — linker x86_64-w64-mingw32-gcc của llvm-mingw là clang gọi ld.lld (`-Wl,--version` in
+#   "LLD 22.x"). rust-lld của rustup chỉ thay được trên target msvc, toolchain GNU này không cần.
+# * sccache: `cargo install sccache --locked`, rồi trong shell: `export RUSTC_WRAPPER=sccache` (bash) hoặc
+#   `$env:RUSTC_WRAPPER='sccache'` (PowerShell). Không ghi vào file này để máy chưa cài sccache vẫn build được.
+# * [profile.dev.package."*"] debug = "line-tables-only" (Cargo.toml gốc) đã giảm thời gian build dev/test.
