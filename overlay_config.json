@@ -1,0 +1,17 @@
+{
+  "aug_card_w": 0.20000000298023224,
+  "aug_gap": 0.05000000074505806,
+  "aug_top": 0.17000000178813934,
+  "bg_alpha": 0.12999999523162842,
+  "font_entity": 21.0,
+  "font_tip": 18.0,
+  "header_requires_ctrl": false,
+  "hide_after_s": 30.0,
+  "log_width": 540.0,
+  "max_tips": 6,
+  "pos": [
+    27,
+    26
+  ],
+  "webview_disable_gpu": false
+}

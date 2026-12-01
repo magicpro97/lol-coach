@@ -71,12 +71,12 @@ except Exception:  # pragma: no cover
 SCHEMA_VERSION = "3"
 DDRAGON = "https://ddragon.leagueoflegends.com"
 VERSION_CHECK_EVERY = 12 * 3600
-ROLES = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT")
+ROLES = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")  # same codes as draft_coach.py
 ROLE_ALIASES = {
     "top": "TOP", "duong tren": "TOP", "jungle": "JUNGLE", "jg": "JUNGLE", "jng": "JUNGLE",
     "rung": "JUNGLE", "di rung": "JUNGLE", "mid": "MIDDLE", "middle": "MIDDLE", "duong giua": "MIDDLE",
     "bot": "BOTTOM", "bottom": "BOTTOM", "adc": "BOTTOM", "ad": "BOTTOM", "xa thu": "BOTTOM",
-    "duong duoi": "BOTTOM", "support": "SUPPORT", "sup": "SUPPORT", "utility": "SUPPORT", "ho tro": "SUPPORT",
+    "duong duoi": "BOTTOM", "support": "UTILITY", "sup": "UTILITY", "utility": "UTILITY", "ho tro": "UTILITY",
 }
 KIND_WEIGHT = {"note": 1.6, "counter_note": 1.5, "matchup": 1.4, "enemytip": 1.2, "combo": 1.0,
                "spell": 1.0, "passive": 1.0, "allytip": 0.9, "meta_tier": 0.8, "profile": 0.9}
@@ -203,7 +203,7 @@ def mechanics_of(text_en: str, text_vi_folded: str):
 TAG_VI = {"Fighter": "Đấu sĩ", "Tank": "Đỡ đòn", "Mage": "Pháp sư", "Assassin": "Sát thủ",
           "Marksman": "Xạ thủ", "Support": "Hỗ trợ"}
 ROLE_VI = {"TOP": "Đường trên", "JUNGLE": "Đi rừng", "MIDDLE": "Đường giữa", "BOTTOM": "Xạ thủ (bot)",
-           "SUPPORT": "Hỗ trợ"}
+           "UTILITY": "Hỗ trợ"}
 
 # Approximate main roles (hand-written, pre-2026 knowledge; unknown champions fall
 # back to a tag heuristic). Overridden/extended by meta_tiers / matchups data.
@@ -212,12 +212,12 @@ TOP: Aatrox Ambessa Camille Chogath Darius DrMundo Fiora Gangplank Garen Gnar Gr
 JUNGLE: Amumu Belveth Briar Diana Ekko Elise Evelynn Fiddlesticks Gragas Graves Hecarim Ivern JarvanIV Karthus Kayn Khazix Kindred LeeSin Lillia MasterYi Nidalee Nocturne Nunu Olaf Poppy Rammus RekSai Rengar Sejuani Shaco Shyvana Skarner Talon Trundle Udyr Vi Viego Volibear Warwick MonkeyKing XinZhao Zac Zed Naafiri Qiyana Jax Brand Zyra Taliyah Pantheon
 MIDDLE: Ahri Akali Akshan Anivia Annie AurelionSol Aurora Azir Cassiopeia Corki Diana Ekko Fizz Galio Hwei Irelia Kassadin Katarina Leblanc Lissandra Lux Malzahar Mel Naafiri Neeko Orianna Qiyana Ryze Sylas Syndra Taliyah Talon TwistedFate Veigar Velkoz Vex Viktor Vladimir Xerath Yasuo Yone Zed Ziggs Zoe Smolder Tristana Swain Kennen Heimerdinger Lucian Pantheon Jayce Kayle Malphite
 BOTTOM: Aphelios Ashe Caitlyn Draven Ezreal Jhin Jinx Kaisa Kalista KogMaw Lucian MissFortune Nilah Samira Senna Sivir Smolder Tristana Twitch Varus Vayne Xayah Zeri Yunara Ziggs Swain Seraphine Karthus Hwei Corki
-SUPPORT: Alistar Bard Blitzcrank Brand Braum Janna Karma Leona Lulu Lux Maokai Milio Morgana Nami Nautilus Neeko Pantheon Poppy Pyke Rakan Rell Renata Senna Seraphine Sona Soraka Swain TahmKench Taric Thresh Velkoz Xerath Yuumi Zilean Zyra Mel Hwei Elise Galio Camille Shaco Leblanc Ashe
+UTILITY: Alistar Bard Blitzcrank Brand Braum Janna Karma Leona Lulu Lux Maokai Milio Morgana Nami Nautilus Neeko Pantheon Poppy Pyke Rakan Rell Renata Senna Seraphine Sona Soraka Swain TahmKench Taric Thresh Velkoz Xerath Yuumi Zilean Zyra Mel Hwei Elise Galio Camille Shaco Leblanc Ashe
 """
 ROLE_TABLE = defaultdict(list)
 for _line in _ROLE_TABLE.strip().splitlines():
-    _r, _names = _line.split(":", 1)
-    for _n in _names.split():
+    _r, _rnames = _line.split(":", 1)
+    for _n in _rnames.split():
         if _r not in ROLE_TABLE[_n]:
             ROLE_TABLE[_n].append(_r)
 
@@ -386,7 +386,7 @@ def _load_ddragon(version):
 
 
 # ------------------------------------------------------------- doc builders
-def _champion_rows(dd, version):
+def _champion_rows(dd, version, role_override=None):
     vi, en = dd.get("vi", {}), dd.get("en", {})
     ids = sorted(set(vi) | set(en))
     champs, docs = [], []
@@ -398,9 +398,9 @@ def _champion_rows(dd, version):
         atk, mag = info.get("attack", 0), info.get("magic", 0)
         dmg = "AP" if mag >= atk + 3 else ("AD" if atk >= mag + 3 else "hybrid")
         tags = ce.get("tags", [])
-        roles = list(ROLE_TABLE.get(cid, []))
+        roles = list((role_override or {}).get(cid.lower()) or ROLE_TABLE.get(cid, []))
         if not roles:
-            heur = {"Marksman": "BOTTOM", "Support": "SUPPORT", "Mage": "MIDDLE", "Assassin": "MIDDLE",
+            heur = {"Marksman": "BOTTOM", "Support": "UTILITY", "Mage": "MIDDLE", "Assassin": "MIDDLE",
                     "Fighter": "TOP", "Tank": "TOP"}
             roles = [heur[t] for t in tags[:1] if t in heur] or ["TOP"]
         all_en, all_vi = [], []
@@ -470,11 +470,62 @@ def _literal_constants(path):
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
             targets, value = [node.target], node.value
         for t in targets:
-            if re.search(r"COUNTER|COMBO|SYNERG|TIER|MATCHUP", t.id, re.I):
+            if re.search(r"COUNTER|COMBO|SYNERG|TIER|MATCHUP|ROLE_TABLE", t.id, re.I):
                 try:
                     out[t.id] = ast.literal_eval(value)
                 except Exception:
                     pass
+    return out
+
+
+def _draft_coach_tables(consts, res, source):
+    """Parse draft_coach.py's string tables (their documented line formats)."""
+    docs = []
+
+    def add(kind, champ, text, role=None, vs=None):
+        docs.append(dict(champion=champ, kind=kind, role=role, vs=vs, text=text, text_en="", source=source,
+                         sgroup=source, patch=None, extra=None))
+
+    ct = consts.get("_COUNTER_TABLE")
+    if isinstance(ct, str):  # "ROLE Enemy: Counter = why; Counter = why"
+        for line in ct.strip().splitlines():
+            try:
+                head, rest = line.split(":", 1)
+                role, enemy = head.split(None, 1)
+            except ValueError:
+                continue
+            e, role = res.exact(enemy), _as_role(role)
+            for part in rest.split(";"):
+                pick, _, why = part.partition("=")
+                c = res.exact(pick.strip())
+                if e and c:
+                    add("counter_note", c, "%s khắc chế %s%s: %s" % (
+                        c, e, (" (" + role + ")") if role else "", why.strip()), role, e)
+    cb = consts.get("_COMBO_TABLE")
+    if isinstance(cb, str):  # "A + B | mechanic | how"
+        for line in cb.strip().splitlines():
+            parts = [x.strip() for x in line.split("|")]
+            if len(parts) != 3 or "+" not in parts[0]:
+                continue
+            a, b = (res.exact(x.strip()) for x in parts[0].split("+", 1))
+            if a and b:
+                txt = "Combo %s + %s (%s): %s" % (a, b, parts[1], parts[2])
+                add("combo", a, txt, None, b)
+                add("combo", b, txt, None, a)
+    return docs
+
+
+def _draft_coach_roles(path):
+    """{champion_id_lower: [roles]} from draft_coach.py's _ROLE_TABLE ("Name:TJ ...")."""
+    t = _literal_constants(path).get("_ROLE_TABLE")
+    codes = {"T": "TOP", "J": "JUNGLE", "M": "MIDDLE", "B": "BOTTOM", "S": "UTILITY"}
+    out = {}
+    if isinstance(t, str):
+        for tok in t.split():
+            n, _, cs = tok.partition(":")
+            rs = [codes[c] for c in cs if c in codes]
+            if rs:
+                out[re.sub(r"[^a-z0-9]", "", n.lower())] = rs
     return out
 
 
@@ -521,8 +572,11 @@ def _docs_from_constants(consts, res, source):
     def name(c):
         return c
 
+    docs.extend(_draft_coach_tables(consts, res, source))
     for cname, val in consts.items():
         up = cname.upper()
+        if cname.startswith("_") or "ROLE_TABLE" in up or isinstance(val, str):
+            continue
         if "COUNTER" in up or "MATCHUP" in up:
             def walk_counter(enemy, v, role=None):
                 if isinstance(v, dict):
@@ -682,6 +736,16 @@ def _matchup_rows(paths, res):
         except Exception:
             continue
         items = data.get("matchups", []) if isinstance(data, dict) else data
+        min_games = int(data.get("min_games", 0) or 0) if isinstance(data, dict) else 0
+        if isinstance(items, dict):  # draft_coach.py format: {ROLE: {enemy: {my_pick: {winrate, games}}}}
+            flat = []
+            for role, enemies in items.items():
+                for enemy, mine in (enemies or {}).items() if isinstance(enemies, dict) else []:
+                    for cand, row in (mine or {}).items() if isinstance(mine, dict) else []:
+                        if isinstance(row, dict):
+                            flat.append(dict(row, champion=cand, vs=enemy, role=role,
+                                             patch=row.get("patch") or data.get("patch")))
+            items = flat
         for m in items if isinstance(items, list) else []:
             if not isinstance(m, dict):
                 continue
@@ -695,6 +759,8 @@ def _matchup_rows(paths, res):
                 continue
             role = _as_role(m.get("role"))
             games = int(m.get("games") or 0)
+            if games < min_games:
+                continue
             patch = str(m.get("patch") or "")
             rows.append((a, b, role, wr, games, patch, os.path.basename(p)))
             docs.append(dict(champion=a, kind="matchup", role=role, vs=b,
@@ -745,10 +811,11 @@ def build_index(force=False, vectors=None, verbose=False):
                 conn.execute("DELETE FROM meta WHERE key LIKE 'sig_%'")
             changed = []
             version = _ddragon_version(conn, force=force)
-            if version and (_meta_get(conn, "sig_ddragon") != version):
+            dd_sig = "%s|%s" % (version, _sig([CFG.draft_coach_path]))
+            if version and (_meta_get(conn, "sig_ddragon") != dd_sig):
                 dd = _load_ddragon(version)
                 if dd.get("vi") or dd.get("en"):
-                    champs, ddocs = _champion_rows(dd, version)
+                    champs, ddocs = _champion_rows(dd, version, _draft_coach_roles(CFG.draft_coach_path))
                     conn.execute("DELETE FROM champions")
                     conn.execute("DELETE FROM aliases")
                     for c in champs:
@@ -775,7 +842,7 @@ def build_index(force=False, vectors=None, verbose=False):
                         if cid in ids:
                             conn.execute("INSERT OR IGNORE INTO aliases VALUES(?,?,1)", (a, cid))
                     _replace_group(conn, "ddragon", ddocs, fts)
-                    _meta_set(conn, "sig_ddragon", version)
+                    _meta_set(conn, "sig_ddragon", dd_sig)
                     _meta_set(conn, "ddragon_version", version)
                     changed.append("ddragon")
             res = _resolver_from_db(conn)
@@ -934,7 +1001,7 @@ class _Store:
             for k in ("tags", "roles", "mechanics", "info", "aliases"):
                 ch[k] = json.loads(ch[k] or "[]")
         self.docs = {r["id"]: dict(r) for r in c.execute(
-            "SELECT id, champion, kind, role, vs, text, source, patch, weight, extra FROM docs")}
+            "SELECT id, champion, kind, role, vs, text, source, sgroup, patch, weight, extra FROM docs")}
         self._vec = None
         self._bm25 = None
         self._embed_q = None
@@ -1080,18 +1147,17 @@ def _reset_store():
 def _store():
     global _store_obj
     with _store_lock:
-        if _store_obj is None:
-            if not os.path.exists(CFG.db_path):
-                pass
-            else:
-                c = sqlite3.connect(CFG.db_path)
-                ok = c.execute("SELECT count(*) FROM sqlite_master WHERE name='docs'").fetchone()[0]
-                built = ok and c.execute("SELECT count(*) FROM docs").fetchone()[0]
-                c.close()
-                if built:
-                    _store_obj = _Store()
-                    return _store_obj
-    build_index()
+        if _store_obj is not None:
+            return _store_obj
+        if os.path.exists(CFG.db_path):
+            c = sqlite3.connect(CFG.db_path)
+            ok = c.execute("SELECT count(*) FROM sqlite_master WHERE name='docs'").fetchone()[0]
+            built = ok and c.execute("SELECT count(*) FROM docs").fetchone()[0]
+            c.close()
+            if built:
+                _store_obj = _Store()
+                return _store_obj
+    build_index()  # first use: build (also resets the store)
     with _store_lock:
         if _store_obj is None:
             _store_obj = _Store()
@@ -1172,8 +1238,10 @@ def search(query, k=5, role=None, kinds=None, vectors=True):
         l = (lex.get(did, 0.0) / mx) if mx > 0 else 0.0
         v = (vec.get(did, 0.0) / vmx) if vmx > 0 else 0.0
         s = (0.75 * l + 0.25 * v) if lex else v
-        if d["champion"] in mentioned or (d.get("vs") in mentioned):
-            s += 0.35
+        if d["champion"] in mentioned:
+            s += 0.5
+        elif d.get("vs") in mentioned:
+            s += 0.2
         s *= d["weight"] or 1.0
         out.append((s, did))
     out.sort(key=lambda x: -x[0])
@@ -1196,7 +1264,7 @@ def _counter_rules(e, c, lane_role):
     if "heal" in em and "antiheal" in cm:
         R.append((2.0, "antiheal", "%s có hiệu ứng giảm hồi máu, khắc chế khả năng hồi máu của %s"))
     if "heal" in em and ("true_damage" in cm or "pct_hp" in cm) and "Support" in et:
-        R.append((0.6, "pct_hp", "%s dồn sát thương lớn (chuẩn/% máu) nhanh hơn lượng hồi của %s"))
+        R.append((0.6, "pct_hp", "%s dồn sát thương lớn (chuẩn/%% máu) nhanh hơn lượng hồi của %s"))
     if ("dash" in em) and ("hard_cc" in cm):
         R.append((1.4, "hard_cc", "%s có khống chế cứng để bắt %s, vốn phụ thuộc vào lướt/nhảy"))
     if e["range_type"] == "melee" and c["range_type"] == "ranged" and lane_role in ("TOP", "MIDDLE", None):
@@ -1206,7 +1274,7 @@ def _counter_rules(e, c, lane_role):
         R.append((1.2, "dash", "%s có lướt/áp sát để bắt %s mỏng máu, ít cơ động"))
     if ("Tank" in et or einfo.get("defense", 0) >= 7) and ("pct_hp" in cm or "true_damage" in cm):
         R.append((1.4, "pct_hp" if "pct_hp" in cm else "true_damage",
-                  "%s gây sát thương theo % máu/sát thương chuẩn, xuyên lớp chống chịu của %s"))
+                  "%s gây sát thương theo %% máu/sát thương chuẩn, xuyên lớp chống chịu của %s"))
     if "hard_cc" in em and "cc_immune" in cm:
         R.append((0.9, "cc_immune", "%s có kỹ năng miễn khống chế/không thể chọn, né được khống chế của %s"))
     if "stealth" in em and ("hard_cc" in cm and c["range_type"] == "melee"):

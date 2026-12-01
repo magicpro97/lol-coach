@@ -5,8 +5,13 @@ What it does
   ranks them for the champion being played and the augments already picked this game, and says the
   ranking as information. It never clicks, never reads game memory, never injects anything.
 
-Data (cached in ~/lol_coach_logs/mayhem/, works offline after `--update-data`)
-  augments.json   built from CommunityDragon game files:
+Data (cached in ~/lol_coach_logs/mayhem/, read from disk at start-up, refreshed in the background)
+  store/          mayhem_store.py: augments from CommunityDragon cherry-augments en_US + vi_VN (id, names,
+                  rarity) limited to the KIWI pool, real Mayhem win/pick rates per champion and per augment on
+                  each champion from ARAMKit (aramkit.com, credited), tiers S+/S/A/B computed from those numbers
+                  (mayhem_store.TIER_*), Data Dragon item stats. Re-downloaded only when the Data Dragon patch or
+                  the ARAMKit data build changes (ETag / If-None-Match); a network error keeps the cache.
+  augments.json   LEGACY (`--update-data-legacy`, 85 MB): built from CommunityDragon game files:
                   game/maps/modespecificdata/kiwi.bin.json (AugmentData: id, rarity, ability flag, tags),
                   plugins/rcp-be-lol-game-data/global/default/v1/augment-lists.json (modeName KIWI = Mayhem pool),
                   game/{en_us,vi_vn}/data/menu/en_us/lol.stringtable.json (names + descriptions).
@@ -21,10 +26,13 @@ Data (cached in ~/lol_coach_logs/mayhem/, works offline after `--update-data`)
   current_game.json  picks and offers of the running game (reset on a new game).
   last_advice.txt    the last advice text.
 
-Scoring is a transparent heuristic from augment text against a champion profile, not a win rate.
+Scoring is a transparent heuristic from augment text against a champion profile, plus a bonus from the
+real per-champion tier when ARAMKit numbers are cached. Confirmed augments (overlay cmd "pick" 1-3, key 1-4,
+--chose) drive combos and the build advice (mayhem_build.py: enemy real items, boots, elixir).
 
 CLI
-  python aram_mayhem.py --update-data            download + build augments.json (about 85 MB download, once)
+  python aram_mayhem.py --update-data            check + download the store now (small files, ETag)
+  python aram_mayhem.py --update-data-legacy     old full build of augments.json from kiwi.bin (about 85 MB)
   python aram_mayhem.py --dump                   save one Live Client allgamedata JSON to the mayhem dir
   python aram_mayhem.py --calibrate              screenshot with the OCR region and read lines drawn
   python aram_mayhem.py --ocr                    read the cards on screen now and advise
@@ -42,10 +50,16 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.request
 from pathlib import Path
+
+from logutil import log
+import mayhem_build as mb
+import mayhem_store as ms
+from tip_selector import TipSelector
 
 MAYHEM_DIR = Path.home() / "lol_coach_logs" / "mayhem"
 AUG_DB_NAME, TIER_NAME = "augments.json", "tierlist.json"
@@ -55,20 +69,59 @@ DDRAGON = "https://ddragon.leagueoflegends.com"
 API_URL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 
 ARAM_MAP = 12
-# "ARAM" for classic ARAM; Mayhem is "KIWI" in game files. Which string the Live Client API reports for a
-# Mayhem game is UNVERIFIED: run --dump in a real game and check gameData.gameMode.
+# "ARAM" for classic ARAM; Mayhem is "KIWI" in game files. No public source documents the Live Client value
+# (Mayhem Oracle and aramgg_client detect Mayhem through the LCU queue id 2400 / gameflow instead).
+# Seen with --dump in one live game on 2026-11-30 (patch 16.23): gameData.gameMode "KIWI", mapNumber 12, no
+# augment field anywhere in allgamedata. Riot may rename the rotating mode: if --dump shows another value,
+# add it WITHOUT editing code:
+#   env  LOL_COACH_MAYHEM_MODES=KIWI,OTHER     or   ~/lol_coach_logs/mayhem/config.json {"mayhem_modes": [...]}
+MODES_ENV = "LOL_COACH_MAYHEM_MODES"
+CONFIG_NAME = "config.json"
+
+
+def _load_mayhem_modes(base: Path = MAYHEM_DIR) -> set[str]:
+    modes = {"KIWI"}
+    env = os.environ.get(MODES_ENV, "")
+    if env.strip():
+        modes = {m.strip().upper() for m in env.split(",") if m.strip()}
+    else:
+        try:
+            cfg = json.loads((base / CONFIG_NAME).read_text(encoding="utf-8"))
+            extra = cfg.get("mayhem_modes") if isinstance(cfg, dict) else None
+            if isinstance(extra, list) and extra:
+                modes = {str(m).strip().upper() for m in extra if str(m).strip()}
+        except (OSError, ValueError):
+            pass
+    return modes - {"ARAM", "CLASSIC"}  # classic ARAM / SR can never turn on auto OCR
+
+
 ARAM_MODES = {"ARAM", "KIWI"}
 # Riot support page / guides: first pick at game start (champions start at level 3), then levels 7, 11, 15.
 # Some sources read it as start + 3/7/11/15. UNVERIFIED in a live game; tune here.
 AUG_LEVELS = (3, 7, 11, 15)
-# Screens open only while the shop is open (dead or on the platform), so the auto read retries for a while.
-OCR_RETRY_SEC, OCR_MAX_TRIES = 6.0, 30
+# ---- OCR trigger rule (owner): OCR runs ONLY when
+#   (a) the player presses the overlay OCR button (read_screen), or
+#   (b) the game is ARAM Mayhem AND the player's level equals an AUG_LEVELS milestone not read yet.
+# Never in SR, never in classic ARAM, never between milestones, never again after a milestone is done.
+# (b) is a short burst per milestone, then nothing until the next milestone.
+MAYHEM_MODES = _load_mayhem_modes()  # gameData.gameMode values that mean Mayhem (default {"KIWI"}, seen live)
+ARAM_MODES |= MAYHEM_MODES
+AUTO_OCR_MAX_TRIES = 6  # OCR runs per milestone burst
+AUTO_OCR_GAP_SEC = 1.5  # min seconds between the starts of two runs in a burst
+AUTO_OCR_WINDOW_SEC = 25.0  # stop the burst this long after the milestone level was reached
+AUTO_OCR_MIN_CARDS = 3  # cards that must be read to call a milestone done
+OCR_TIMEOUT_SEC = 10.0  # hard limit for one OCR run (the PowerShell child is killed after this)
 # OCR region, fractions of the primary screen (x0, y0, x1, y1). Covers the card row incl. titles.
 # Default is a GUESS for 16:9; run --calibrate on the owner's screen and adjust.
 OCR_REGION = (0.10, 0.30, 0.90, 0.50)  # title band (hexsight): titles sit ~33-52% of game height
 OCR_SCALE = 2.0  # upscale crop before OCR; small fonts read much better
 OCR_LANG = "vi"  # preferred OCR language; falls back to the user profile language, then en-US
-OCR_MATCH_MIN = 0.70  # fuzzy ratio needed to accept an OCR line as an augment title
+OCR_MATCH_MIN = ms.MATCH_MIN  # similarity needed to accept an OCR line as an augment title (mayhem_store.MATCH_*)
+TYPED_MATCH_MIN = 0.80  # typed names (--pick, 't' key): a little looser than OCR
+TIER_BONUS = {"S+": 3.0, "S": 2.0, "A": 0.5, "B": -1.0}  # score bonus from the real per-champion tier
+BUILD_EVAL_SEC = 5.0  # min game seconds between two build-advice evaluations
+PICK_MAX = 3  # overlay "pick" command: card index 1..PICK_MAX
+OCR_LOG_MAX_CHARS, OCR_LOG_MAX_LINES = 40, 8  # unmatched title-like lines logged per failed read
 OCR_COLUMN_GAP = 0.07  # two titles closer than this (fraction of width) are the same card
 SPEAK_LANG = "vi"  # name language in speech when the read language is unknown
 
@@ -172,7 +225,7 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
     "mana": (r"\bmana\b",),
     "tank": (r"max health", r"\bhealth\b", r"armor", r"magic resist", r"damage reduction", r"heartsteel", r"sunfire",
              r"hollow radiance", r"critically defend", r"aftershock", r"glacial"),
-    "healshield": (r"heal and shield power", r"heals? and shields?", r"healing and shielding", r"\bshield\b", r"\bheal"),
+    "healshield": (r"heal and shield power", r"heals? and shields?", r"healing and shielding", r"\bshield(?:s|ing)?\b", r"\bheal(?:s|ing|ed)?\b"),
     "heal_self": (r"omnivamp", r"life ?steal", r"heals? you", r"restores? health", r"regenerat"),
     "ally": (r"\ball(?:y|ies|ied)\b",),
     "cc": (r"\bslow", r"stun", r"knock", r"immobiliz", r"fear", r"taunt", r"charm", r"polymorph", r"root"),
@@ -188,6 +241,7 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
     "pets": (r"summons?\b",),
     "random": (r"\brandom\b", r"transmute"),
     "poke": (r"snipe", r"max range", r"max attack range", r"distance traveled"),
+    "lessdmg": (r"less damage", r"cannot use your ultimate", r"reduce max health"),
 }
 # requirements: tag -> champion trait that must be present (else a penalty)
 REQUIREMENTS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -213,11 +267,29 @@ TAG_VI = {
     "burn": "gây đốt theo thời gian", "true": "sát thương chuẩn", "economy": "thêm vàng hoặc chỉ số",
     "stacking": "cộng dồn về cuối trận", "snowball": "mạnh lên khi hạ gục", "summoner": "là phép bổ trợ",
     "pets": "tăng sức mạnh linh thú", "random": "ngẫu nhiên", "poke": "cấu rỉa tầm xa",
+    "lessdmg": "đổi lấy giảm sát thương",
 }
 REQ_VI = {"dash": "kỹ năng lướt", "cc": "kỹ năng khống chế", "pets": "linh thú", "spin": "kỹ năng xoay",
           "mana": "năng lượng mana", "ally_support": "kỹ năng hồi máu hoặc khiên cho đồng minh",
           "channel": "kỹ năng vận sức", "stealth": "tàng hình"}
 RARITY_VI = {0: "Bạc", 1: "Vàng", 2: "Kim Cương"}  # Silver / Gold / Prismatic
+# very short Vietnamese labels for the overlay / log (2-3 per augment, most telling first)
+TAG_SHORT_VI = {
+    "ap": "phép", "ad": "công", "adaptive": "thích ứng", "as": "tốc đánh", "crit": "chí mạng", "onhit": "on-hit",
+    "ability": "kỹ năng", "ah": "hồi chiêu", "ult": "chiêu cuối", "tank": "chống chịu", "healshield": "hồi/khiên",
+    "heal_self": "hút máu", "ally": "buff đồng đội", "cc": "khống chế", "mobility": "cơ động", "range": "tầm đánh",
+    "pen": "xuyên kháng", "burn": "đốt", "true": "chuẩn", "economy": "vàng", "stacking": "cộng dồn",
+    "snowball": "hạ gục", "summoner": "phép bổ trợ", "pets": "linh thú", "random": "ngẫu nhiên", "poke": "cấu rỉa",
+    "auto": "đánh thường", "mana": "năng lượng", "lessdmg": "giảm sát thương",
+}
+TAG_SHORT_ORDER = ("tank", "ap", "ad", "crit", "onhit", "as", "healshield", "ally", "heal_self", "ah", "ult", "pen",
+                   "burn", "true", "cc", "mobility", "poke", "pets", "stacking", "snowball", "economy", "summoner",
+                   "adaptive", "ability", "auto", "range", "mana", "random", "lessdmg")
+
+
+def short_tags_vi(aug: dict, n: int = 3) -> str:
+    tags = aug.get("tags") or set()
+    return ", ".join([TAG_SHORT_VI[t] for t in TAG_SHORT_ORDER if t in tags][:n])
 
 DB_CACHE: dict[str, object] = {}
 
@@ -292,19 +364,19 @@ def update_data(base: Path = MAYHEM_DIR, keep_raw: bool = False) -> Path:
         "content-metadata.json": f"{CDRAGON}/content-metadata.json",
     }
     for name, url in files.items():
-        print(f"Tải {url} ...", flush=True)
+        log(f"Tải {url} ...")
         (raw / name).write_bytes(_get(url, timeout=300))
     db = build_augment_db(raw)
     path = base / AUG_DB_NAME
     _save_json(path, db)
-    print(f"Đã lưu {len(db['augments'])} lõi vào {path} (bản {db['patch']}).", flush=True)
+    log(f"Đã lưu {len(db['augments'])} lõi vào {path} (bản {db['patch']}).")
     if not keep_raw:
         for name in files:
             (raw / name).unlink(missing_ok=True)
     try:
         ensure_champions(base, online=True)
     except OSError as e:
-        print(f"Không tải được Data Dragon: {e}", flush=True)
+        log(f"Không tải được Data Dragon: {e}")
     return path
 
 
@@ -342,12 +414,14 @@ def sample_db() -> dict:
 
 
 class AugmentDB:
-    def __init__(self, db: dict, tiers: dict | None = None) -> None:
+    def __init__(self, db: dict, tiers: dict | None = None, store: "ms.MayhemStore | None" = None) -> None:
         self.source = db.get("source", "?")
         self.patch = db.get("patch", "?")
+        self.store = store
+        self.generation = store.generation if store else 0
         self.augs: list[dict] = []
         self.by_id: dict[str, dict] = {}
-        self.index: list[tuple[str, dict, str]] = []  # (folded name, aug, lang)
+        names: list[tuple[str, object, str]] = []
         for a in db.get("augments", []):
             a = dict(a)
             tags, reqs = tag_augment(a["name_en"], a.get("desc_en", ""), int(a.get("riot_tags") or 0), bool(a.get("ability")))
@@ -355,9 +429,11 @@ class AugmentDB:
             self.augs.append(a)
             self.by_id[a["id"]] = a
             for lang in ("en", "vi"):
-                n = fold(a.get(f"name_{lang}", ""))
-                if n:
-                    self.index.append((n, a, lang))
+                if a.get(f"name_{lang}"):
+                    names.append((a[f"name_{lang}"], a, lang))
+            if not str(a["id"]).isdigit():
+                names.append((str(a["id"]), a, "en"))  # sample/legacy ids are readable names
+        self.names = ms.NameIndex(names)
         self.tiers: dict[str, dict] = {}
         self.tier_source = ""
         if tiers:
@@ -368,62 +444,80 @@ class AugmentDB:
                     self.tiers[a["id"]] = val
 
     @classmethod
-    def load(cls, base: Path = MAYHEM_DIR) -> "AugmentDB":
-        key = str(base)
+    def load(cls, base: Path = MAYHEM_DIR, store: "ms.MayhemStore | None" = None) -> "AugmentDB":
+        """Store (CommunityDragon + ARAMKit cache) first, then the legacy augments.json, then the sample."""
+        if store is None:
+            store = ms.get_store(base / "store") if base == MAYHEM_DIR else ms.MayhemStore(base / "store")
+        key = f"{base}|{id(store)}|{store.generation}"
         if key in DB_CACHE:
             return DB_CACHE[key]  # type: ignore[return-value]
-        db = _load_json(base / AUG_DB_NAME)
-        if not isinstance(db, dict) or not db.get("augments"):
-            db = sample_db()
+        legacy = _load_json(base / AUG_DB_NAME)
+        legacy = legacy if isinstance(legacy, dict) and legacy.get("augments") else None
+        if store.augments:
+            old = {a.get("id"): a for a in (legacy or {}).get("augments", [])}
+            augs = []
+            for a in store.augments:
+                a = dict(a)
+                la = old.get(a.get("key"))
+                if la:  # legacy kiwi.bin build has Riot tag bits and descriptions for augments ARAMKit lacks
+                    a["desc_en"] = a.get("desc_en") or la.get("desc_en", "")
+                    a["desc_vi"] = la.get("desc_vi", "")
+                    a["riot_tags"], a["ability"] = la.get("riot_tags", 0), la.get("ability", False)
+                augs.append(a)
+            src = "CommunityDragon cherry-augments (vi/en) + " + (f"số liệu {ms.ARAMKIT_CREDIT}" if store.has_stats else "chưa có số liệu")
+            db = {"source": src, "patch": store.patch, "augments": augs}
+        else:
+            db = legacy or sample_db()
         tiers = _load_json(base / TIER_NAME)
-        inst = cls(db, tiers if isinstance(tiers, dict) else None)
+        inst = cls(db, tiers if isinstance(tiers, dict) else None, store=store)
         DB_CACHE[key] = inst
         return inst
 
     def match(self, text: str) -> tuple[dict | None, float, str]:
-        """Fuzzy match one name (OCR line or typed) in English or Vietnamese -> (aug, score 0..1, lang)."""
-        qs = shape(text)
-        if not qs:
-            return None, 0.0, ""
-        # exact by id (shaped)
-        idmap = {shape(k): v for k, v in self.by_id.items()}
-        if qs in idmap:
-            return idmap[qs], 1.0, "en"
-        best: tuple[dict | None, float, str] = (None, 0.0, "")
-        for n, a, lang in self.index:
-            ns = shape(n)
-            if ns == qs:
-                return a, 1.0, lang
-            # length gap guard (hexsight)
-            ln, lt = len(ns), len(qs)
-            if ln == 0 or lt == 0:
-                continue
-            if abs(ln - lt) / max(ln, lt) > 0.35:
-                continue
-            sim = 1.0 - _levenshtein(qs, ns) / max(ln, lt)
-            # short names need near-exact
-            need = 0.9 if ln < 7 else (0.78 if ln < 15 else 0.72)
-            if sim >= need and sim > best[1]:
-                best = (a, sim, lang)
-        # substring fallback for OCR noise
-        if best[0] is None:
-            for n, a, lang in self.index:
-                ns = shape(n)
-                if len(qs) >= 4 and (qs in ns or ns in qs):
-                    r = 0.6 + 0.4 * min(len(qs), len(ns)) / max(len(qs), len(ns))
-                    if r > best[1]:
-                        best = (a, r, lang)
-        return best
+        """Fuzzy match one name (OCR line or typed) in English or Vietnamese -> (aug, score 0..1, lang).
+        NFC + Jaro-Winkler, then an accent-free layer (mayhem_store.NameIndex / MATCH_*)."""
+        a, s, lang, _ = self.names.lookup(text)
+        return a, s, lang  # type: ignore[return-value]
 
     def by_id_folded(self) -> dict[str, dict]:
         if not hasattr(self, "_idf"):
             self._idf = {fold(k): v for k, v in self.by_id.items()}
         return self._idf
 
+    def has_data(self) -> bool:
+        """True when scores include real numbers (drop-in tierlist or ARAMKit cache)."""
+        return bool(self.tiers) or bool(self.store and self.store.has_stats)
+
+    def data_source(self) -> str:
+        if self.tiers:
+            return f"{TIER_NAME} ({self.tier_source})"
+        if self.store and self.store.has_stats:
+            m = self.store.meta
+            return f"{ms.ARAMKIT_CREDIT}, bản {m.get('ak_version')}, dữ liệu {m.get('ak_dataDate')}, {m.get('ak_matches')} trận"
+        return ""
+
+    def real_tier(self, aug: dict, champ: str) -> tuple[str, dict | None, bool]:
+        """-> (tier, stats, per_champion) from the ARAMKit cache; ('', None, False) when unknown."""
+        if not self.store:
+            return "", None, False
+        per = self.store.champion_augments(champ) if champ else None
+        rec = (per or {}).get(str(aug["id"]))
+        if rec and rec.get("tier"):
+            return rec["tier"], rec, True
+        rec = self.store.aug_global.get(str(aug["id"]))
+        if rec and rec.get("tier"):
+            return rec["tier"], rec, False
+        return "", None, False
+
     def tier_bonus(self, aug: dict, champ: str) -> tuple[float, str]:
         t = self.tiers.get(aug["id"])
         if not t:
-            return 0.0, ""
+            tier, rec, per = self.real_tier(aug, champ)
+            if not tier or not rec:
+                return 0.0, ""
+            bonus = TIER_BONUS.get(tier, 0.0) * (1.0 if per else 0.5)
+            scope = "trên tướng này" if per else "chung"
+            return bonus, f"bậc {tier} {scope}, thắng {rec['wr'] * 100:.1f}%"
         bonus, why = 0.0, []
         tier = str(t.get("tier", "")).upper()[:1]
         if tier in "SABCD" and tier:
@@ -828,6 +922,7 @@ ARCHETYPES = {
     "tank": ("đỡ đòn", ("tank", "cc", "heal_self"), "ưu tiên máu, giáp, khống chế, hồi máu"),
     "bruiser": ("đấu sĩ", ("heal_self", "ad", "tank", "adaptive"), "ưu tiên hút máu, sát thương, chống chịu"),
     "enchanter": ("hỗ trợ buff", ("ally", "healshield", "ah"), "ưu tiên sức mạnh hồi máu, lá chắn, buff đồng minh"),
+    "assassin": ("sát thủ dồn", ("pen", "snowball", "ad"), "ưu tiên xuyên giáp, sát thương, mạnh lên khi hạ gục"),
     "poke": ("cấu rỉa", ("poke", "ah", "range", "ap"), "ưu tiên tầm xa, giảm hồi chiêu"),
 }
 
@@ -861,9 +956,12 @@ def champ_weights(p: dict) -> dict[str, float]:
     if "ability" in sc:
         w["ah"] = w.get("ah", 0) + 0.5
         w["ability"] = w.get("ability", 0) + 0.5
-    if "healshield" in sc or "ally_support" in p["traits"]:
+    if "healshield" in sc or role == "support":
         w["healshield"] = w.get("healshield", 0) + 2.5
-        w["ally"] = w.get("ally", 0) + (2.5 if role == "support" else 1.0)
+        w["ally"] = w.get("ally", 0) + 2.5
+    elif "ally_support" in p["traits"]:  # one ally shield/heal spell (Lux W, Kayle W): small bonus only
+        w["healshield"] = w.get("healshield", 0) + 0.5
+        w["ally"] = w.get("ally", 0) + 0.3
     else:
         w["ally"] = w.get("ally", 0) - 0.5
     role_add = {
@@ -894,6 +992,7 @@ def champ_weights(p: dict) -> dict[str, float]:
     w["cc"] = w.get("cc", 0) + 0.3
     w["mobility"] = w.get("mobility", 0) + 0.3
     w["true"] = w.get("true", 0) + 0.3
+    w["lessdmg"] = -0.5 if dmg == "tank" else -2.5
     return w
 
 
@@ -962,7 +1061,7 @@ def combo_hint(prof: dict, picks: list[dict]) -> str:
     w = champ_weights(prof)
     best = None
     for key, (label, tags, prio) in ARCHETYPES.items():
-        s = sum(max(w.get(t, 0), 0) for t in tags[:3]) / 3 + 1.5 * sum(1 for p in picks for t in tags[:2] if t in p["tags"])
+        s = sum(w.get(t, 0) for t in tags[:3]) / 3 + 1.5 * sum(1 for p in picks for t in tags[:2] if t in p["tags"])
         if best is None or s > best[0]:
             best = (s, label, prio)
     assert best
@@ -1001,7 +1100,7 @@ def advise(offers: list[dict], prof: dict, picks: list[dict], db: AugmentDB | No
     if len(ranked) > 1 and ranked[0]["score"] - ranked[1]["score"] < 0.6:
         parts[0] += f"; ngang với {ranked[1]['pos']}"
     hint = combo_hint(prof, picks)
-    note = "" if (db and db.tiers) else " Điểm theo heuristic, không phải tỉ lệ thắng."
+    note = "" if (db and db.has_data()) else " Điểm theo heuristic, không phải tỉ lệ thắng."
     lv = f"Lõi cấp {level}: " if level else "Lõi: "
     speech = lv + "; ".join(parts) + ". " + hint + (note if first else "")
     lines = [f"[{time.strftime('%H:%M:%S')}] {profile_vi(prof)} (nguồn hồ sơ: {prof.get('source')})"]
@@ -1010,13 +1109,16 @@ def advise(offers: list[dict], prof: dict, picks: list[dict], db: AugmentDB | No
         lines.append("Đã chọn: " + ", ".join(f"{p['name_en']} / {p['name_vi']}" for p in picks))
     for s in ranked:
         a = s["aug"]
-        lines.append(f"- {s['pos']}: {a['name_en']} / {a['name_vi']} [{RARITY_VI.get(a['rarity'], '?')}] điểm {s['score']} "
+        tier, rec, per = db.real_tier(a, prof.get("id", "")) if db else ("", None, False)
+        real = (f" bậc {tier}{'' if per else ' (chung)'}, thắng {rec['wr'] * 100:.1f}%, chọn "
+                f"{(rec.get('pr') or 0) * 100:.1f}%, {rec['n']} trận;" if tier and rec else "")
+        lines.append(f"- {s['pos']}: {a['name_en']} / {a['name_vi']} [{RARITY_VI.get(a['rarity'], '?')}]{real} điểm {s['score']} "
                      f"(hợp tướng {s['fit']}, combo +{s['syn']}, trùng -{s['red']}, dữ liệu {s['tier']}) "
-                     f"tags={','.join(sorted(a['tags']))} cần={','.join(sorted(a['reqs'])) or '-'}"
+                     f"tag: {short_tags_vi(a) or '-'} cần={','.join(sorted(a['reqs'])) or '-'}"
                      f" | + {'; '.join(s['pros']) or '-'} | - {'; '.join(s['cons']) or '-'}")
     lines.append(hint)
     lines.append("Điểm theo heuristic từ mô tả lõi và hồ sơ tướng, không phải tỉ lệ thắng."
-                 if not (db and db.tiers) else f"Có cộng dữ liệu ngoài từ {TIER_NAME} ({db.tier_source}).")
+                 if not (db and db.has_data()) else f"Có cộng dữ liệu thật: {db.data_source()}.")
     lines.append("Thông tin để tham khảo: bạn tự chọn thẻ, công cụ không bấm hộ.")
     lines.append("Lời đọc: " + speech)
     return speech, "\n".join(lines)
@@ -1088,7 +1190,7 @@ Write-Output (ConvertTo-Json $o -Depth 4 -Compress)
 
 
 def windows_ocr(region: tuple[float, float, float, float] = OCR_REGION, calibrate_out: Path | None = None,
-                image_path: Path | None = None, timeout: float = 20.0) -> dict | None:
+                image_path: Path | None = None, timeout: float = OCR_TIMEOUT_SEC) -> dict | None:
     """Capture the primary screen (or read image_path), OCR the region. -> {"lang", "lines": [{text,x,y,x2,y2}]}"""
     if os.name != "nt":
         return None
@@ -1103,19 +1205,20 @@ def windows_ocr(region: tuple[float, float, float, float] = OCR_REGION, calibrat
             args += ["-Mode", "calibrate", "-Out", str(calibrate_out)]
         if image_path:
             args += ["-ImagePath", str(image_path)]
-        r = subprocess.run(args, capture_output=True, timeout=timeout,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        # below-normal priority child so OCR never competes with the game for CPU
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+        r = subprocess.run(args, capture_output=True, timeout=timeout, creationflags=flags)
         out = r.stdout.decode("utf-8", "replace").strip()
         if r.returncode != 0 or not out:
             err = r.stderr.decode("utf-8", "replace").strip().splitlines()
-            print(f"[MAYHEM] OCR lỗi: {err[0] if err else r.returncode}", flush=True)
+            log(f"[MAYHEM] OCR lỗi: {err[0] if err else r.returncode}")
             return None
         res = json.loads(out.splitlines()[-1])
         lines = res.get("lines") or []
         res["lines"] = [lines] if isinstance(lines, dict) else lines
         return res
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-        print(f"[MAYHEM] OCR lỗi: {e}", flush=True)
+        log(f"[MAYHEM] OCR lỗi: {e}")
         return None
 
 
@@ -1125,6 +1228,7 @@ def offers_from_ocr(res: dict | None, db: AugmentDB) -> tuple[list[dict], str]:
         return [], ""
     lines = [l for l in res.get("lines", []) if isinstance(l, dict) and l.get("text")]
     cands = []
+    missed: list[str] = []
     for i, l in enumerate(lines):
         texts = [l["text"]]
         # two-line titles: join with the next line if it sits right under it in the same column
@@ -1137,6 +1241,8 @@ def offers_from_ocr(res: dict | None, db: AugmentDB) -> tuple[list[dict], str]:
             a, s, lang = db.match(t)
             if a and s >= OCR_MATCH_MIN and len(fold(t)) <= 1.6 * len(fold(aug_name(a, lang))) + 3:
                 cands.append((s, (l["x"] + l["x2"]) / 2, l["y"], a, lang))
+            elif t is texts[0] and len(fold(t)) <= OCR_LOG_MAX_CHARS:
+                missed.append(t)
     cands.sort(key=lambda c: -c[0])
     chosen: list[tuple[float, float, float, dict, str]] = []
     for c in cands:
@@ -1146,6 +1252,9 @@ def offers_from_ocr(res: dict | None, db: AugmentDB) -> tuple[list[dict], str]:
         if len(chosen) == 4:
             break
     chosen.sort(key=lambda c: c[1])
+    if missed and len(chosen) < AUTO_OCR_MIN_CARDS:
+        log(f"[MAYHEM] OCR không khớp tên lõi ({len(chosen)} thẻ nhận ra): "
+            + " | ".join(repr(unicodedata.normalize("NFC", t)) for t in missed[:OCR_LOG_MAX_LINES]))
     langs = [c[4] for c in chosen]
     lang = max(set(langs), key=langs.count) if langs else ""
     return [c[3] for c in chosen], lang
@@ -1171,6 +1280,24 @@ def is_aram(data: dict) -> bool:
     except (TypeError, ValueError):
         map_no = 0
     return map_no == ARAM_MAP or str(gd.get("gameMode", "")).upper() in ARAM_MODES
+
+
+def is_mayhem(data: dict) -> bool:
+    """ARAM Mayhem only (classic ARAM is False): the only mode where auto OCR may run."""
+    gd = data.get("gameData", {}) or {}
+    return is_aram(data) and str(gd.get("gameMode", "")).upper() in MAYHEM_MODES
+
+
+def _low_thread_priority() -> None:
+    """Drop the calling thread to THREAD_PRIORITY_LOWEST (Windows); best effort."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        k32.SetThreadPriority(k32.GetCurrentThread(), -2)
+    except Exception:
+        pass
 
 
 def _me(data: dict) -> dict | None:
@@ -1222,23 +1349,40 @@ def api_picks(data: dict, db: AugmentDB) -> list[dict]:
 class MayhemAdvisor:
     def __init__(self, base: Path = MAYHEM_DIR, db: AugmentDB | None = None, champs: dict | None = None,
                   ocr=None, online: bool = True, clock=time.time, write_files: bool = True,
-                  ocr_enabled: bool = True) -> None:
+                  ocr_enabled: bool = True, auto_ocr: bool = True, ocr_async: bool = True,
+                  store: "ms.MayhemStore | None" = None, items: dict | None = None, item_name=None,
+                  builds: bool = True) -> None:
         self.base = base
-        self.db = db or AugmentDB.load(base)
+        if store is None:
+            store = (db.store if db is not None and db.store is not None else
+                     ms.get_store(base / "store") if base == MAYHEM_DIR else ms.MayhemStore(base / "store"))
+        self.store = store
+        self._db_injected = db is not None
+        self.db = db or AugmentDB.load(base, store)
         self.online = online
+        if online:
+            store.refresh_async()  # cache already loaded; this only checks for a new patch in the background
+        self._items = items  # Data Dragon item table override (tests); default: the store's
+        self._item_name = item_name
+        self.builds = builds  # build advice from enemy items (needs the item table)
+        self.selector = TipSelector()  # build lines: one per turn, priority by kind (tip_selector.KINDS)
+        self._build_t = -1e9
         self._champs = champs
         self.ocr = ocr if ocr is not None else (lambda: windows_ocr())
-        self.ocr_enabled = ocr_enabled
+        self.ocr_enabled = ocr_enabled  # legacy, no effect: the button always reads, auto follows the rule above
+        self.auto_ocr = auto_ocr  # (b) auto read at Mayhem milestones; False = button only
+        self.ocr_async = ocr_async  # auto runs in a low-priority worker thread (False: inline, for tests)
         self.clock = clock
         self.write_files = write_files
         self.state = self._load_state()
         self.prof: dict | None = None
         self.intro_done = False
         self.last_level = 0
-        self.want_level = 0
-        self.tries = 0
-        self.last_try = -999.0
         self.flash = False
+        self.burst: dict | None = None  # active milestone burst {level, start, tries, last, best}
+        self._job: dict | None = None  # in-flight auto OCR run
+        self._last_skip = ""
+        self.ocr_runs: list[tuple[str, int]] = []  # (reason, level) of every OCR run, for tests/diagnostics
 
     # ---- state ----
     def _state_path(self) -> Path:
@@ -1258,8 +1402,8 @@ class MayhemAdvisor:
             _save_json(self._state_path(), self.state)
 
     def reset(self, key: str = "", champ: str = "", start: float = 0.0) -> None:
+        self.cancel_ocr()
         self.state = self._empty(key, champ, start)
-        self.want_level = self.tries = 0
         self.save()
 
     def picks(self) -> list[dict]:
@@ -1279,7 +1423,29 @@ class MayhemAdvisor:
         self.prof = champion_profile(name, self.champs(), text)
         if self.flash:
             self.prof["traits"].add("flash")
+        real = self.store.champion(cid) or self.store.champion(name)
+        if real and real.get("tier"):  # real Mayhem tier beats the hand table
+            self.prof.update(tier=real["tier"], wr=real["wr"], pr=real.get("pr"), tier_source=ms.ARAMKIT_CREDIT)
+        self.store.champion_augments(cid, fetch_missing=self.online)  # per-champion augment tiers, background
         return self.prof
+
+    def items_db(self) -> dict:
+        return self._items if self._items is not None else self.store.items
+
+    def item_name(self, iid: int) -> str:
+        if self._item_name is None:
+            try:
+                from item_names import item_name as _n  # noqa: PLC0415
+                self._item_name = _n
+            except Exception:  # noqa: BLE001
+                self._item_name = lambda i: (self.items_db().get(str(i)) or {}).get("name") or f"món {i}"
+        return self._item_name(iid)
+
+    def _maybe_reload_db(self) -> None:
+        """New game only: pick up augments the background refresh stored (never mid-offer)."""
+        if not self._db_injected and self.store.generation != self.db.generation and not self.state.get("pending"):
+            self.db = AugmentDB.load(self.base, self.store)
+            log(f"[MAYHEM] Dữ liệu lõi mới: {self.db.source}, bản {self.db.patch}, {len(self.db.augs)} lõi")
 
     # ---- game tracking ----
     def _sync_game(self, data: dict) -> list[str]:
@@ -1293,6 +1459,11 @@ class MayhemAdvisor:
             self.reset(key, champ, start)
             self.intro_done = False
             self.last_level = 0
+            self.selector = TipSelector()
+            self._build_t = -1e9
+            if self.online:
+                self.store.refresh_async()
+            self._maybe_reload_db()
         if champ and (self.prof is None or self.prof.get("champ_name") != champ):
             spells = me.get("summonerSpells") or {}
             self.flash = any("flash" in fold(str(s.get("displayName", "")) + " " + str(s.get("rawDisplayName", "")))
@@ -1308,7 +1479,7 @@ class MayhemAdvisor:
         if not self.intro_done:
             self.intro_done = True
             tier = self.prof.get("tier", "")
-            out.append(f"ARAM Hỗn Loạn với {self.prof['name']}" + (f" (tier {tier})" if tier else "") +
+            out.append(f"ARAM Hỗn Loạn với {self.prof['name']}" + (f" (bậc {tier})" if tier else "") +
                         f". Tôi sẽ đọc thẻ lõi ở các cấp {', '.join(map(str, AUG_LEVELS))}; bấm OCR hoặc gõ tên thẻ.")
         # chosen augments from the API, if it ever exposes them
         from_api = api_picks(data, self.db)
@@ -1318,56 +1489,186 @@ class MayhemAdvisor:
                 self.state["picks"] = ids
                 self.state["pending"] = None
                 self.save()
+                if self.burst is not None:
+                    out += self._end_burst("người chơi đã chọn lõi")
         me = _me(data) or {}
         level = int(me.get("level") or (data.get("activePlayer") or {}).get("level") or 0)
-        if level > self.last_level:
-            due = [lv for lv in AUG_LEVELS if self.last_level < lv <= level and lv not in self.state["levels_done"]]
-            if due:
-                self.want_level, self.tries = due[-1], 0
-            elif self.state.get("pending") is None:
-                # level changed but no known augment threshold: try OCR anyway
-                self.want_level, self.tries = (level or self.last_level or 1), 0
-            self.last_level = level
+        self.last_level = max(self.last_level, level)
+        out += self._auto_ocr(data, level)
+        out += self._build_tips(data, me)
+        return out
+
+    # ---- build advice (mayhem_build.py) ----
+    def _build_tips(self, data: dict, me: dict) -> list[str]:
+        """Enemy-item counters, augment-required items, boots, elixir: through the TipSelector, one per turn."""
+        items = self.items_db()
+        if not self.builds or self.prof is None or not items or not me:
+            return []
+        t = float((data.get("gameData") or {}).get("gameTime", 0.0))
+        if t - self._build_t < BUILD_EVAL_SEC:
+            return self.selector.select([], t)
+        self._build_t = t
+        cands: list[str] = []
+        kinds: dict[str, str] = {}
+        lst = mb.buy_list(data, me, self.prof, self.picks(), items)
+        line = mb.buy_line(lst, self.item_name)
+        if line and line != self.state.get("buy_line"):
+            self.state["buy_line"] = line
+            cands.append(line)
+            kinds[line] = "mayhem_item" if any(why.startswith("lõi") for _, why in lst) else "mayhem_counter"
+        said = self.state.setdefault("said", [])
+        if "boots" not in said:
+            b = mb.boots_tip(data, me, items)
+            if b:
+                said.append("boots")
+                cands.append(b)
+                kinds[b] = "mayhem_boots"
+        if "elixir" not in said:
+            e = mb.elixir_tip(data, me, self.prof, items, self.champs(), self.item_name)
+            if e:
+                said.append("elixir")
+                cands.append(e)
+                kinds[e] = "mayhem_elixir"
+        if cands:
+            self.save()
+        return self.selector.select(cands, t, kinds)
+
+    # ---- OCR trigger (owner rule, see MAYHEM_MODES / AUTO_OCR_* above) ----
+    @property
+    def want_level(self) -> int:
+        """Milestone level being read right now (0 = none)."""
+        return int(self.burst["level"]) if self.burst else 0
+
+    def _skip(self, why: str) -> None:
+        if why != self._last_skip:  # log each skip reason once, not every poll
+            self._last_skip = why
+            log(f"[MAYHEM] OCR bỏ qua: {why}")
+
+    def _auto_gate(self, data: dict, level: int) -> str:
+        """'' if an auto burst may start now, else the reason it may not."""
+        if not self.auto_ocr:
+            return "auto OCR tắt (chỉ nút bấm)"
+        if not is_aram(data):
+            return "không phải ARAM (SR/chế độ khác)"
+        if not is_mayhem(data):
+            return "ARAM thường, không phải Mayhem"
+        if level not in AUG_LEVELS:
+            return f"cấp {level} không phải mốc chọn lõi {AUG_LEVELS}"
+        if level in self.state.get("levels_done", []):
+            return f"mốc cấp {level} đã đọc xong"
+        return ""
+
+    def cancel_ocr(self) -> None:
+        """Drop the in-flight auto run (its result is ignored) and the active burst (milestone not marked)."""
+        if self._job is not None:
+            self._job["cancelled"] = True
+            self._job = None
+        self.burst = None
+
+    def _run_ocr(self) -> dict | None:
+        try:
+            return self.ocr()
+        except Exception as e:
+            log(f"[MAYHEM] OCR lỗi: {e}")
+            return None
+
+    def _start_job(self, level: int) -> None:
+        job = {"level": level, "t": self.clock(), "res": None, "done": False, "cancelled": False}
+        self._job = job
+        self.ocr_runs.append(("auto-level", level))
+
+        def work() -> None:
+            _low_thread_priority()
+            job["res"] = self._run_ocr()
+            job["done"] = True
+
+        if self.ocr_async:
+            threading.Thread(target=work, daemon=True, name="mayhem-ocr").start()
+        else:
+            work()
+
+    def _collect(self, now: float) -> list[str]:
+        job = self._job
+        if job is None:
+            return []
+        if not job["done"]:
+            if now - job["t"] > OCR_TIMEOUT_SEC + 2.0:  # stuck run: abandon it, the burst may go on
+                job["cancelled"] = True
+                self._job = None
+                log(f"[MAYHEM] OCR quá {OCR_TIMEOUT_SEC:.0f}s, bỏ lần đọc này")
+            return []
+        self._job = None
+        b = self.burst
+        if job["cancelled"] or b is None or job["level"] != b["level"]:
+            return []
+        offers, lang = offers_from_ocr(job["res"], self.db)
+        if len(offers) >= AUTO_OCR_MIN_CARDS:
+            out = self.offer(offers, level=b["level"], lang=lang or SPEAK_LANG)
+            return out + self._end_burst(f"đọc được {len(offers)} thẻ")
+        if len(offers) >= 2 and (b["best"] is None or len(offers) > len(b["best"][0])):
+            b["best"] = (offers, lang)
+        return []
+
+    def _end_burst(self, why: str, advise_partial: bool = False) -> list[str]:
+        b = self.burst
+        if b is None:
+            return []
+        self.cancel_ocr()
+        if b["level"] not in self.state.setdefault("levels_done", []):
+            self.state["levels_done"].append(b["level"])
+        self.save()
+        log(f"[MAYHEM] OCR auto dừng ở mốc cấp {b['level']}: {why} ({b['tries']} lần), ngủ tới mốc kế")
+        if advise_partial and b["best"] is not None:
+            offers, lang = b["best"]
+            return self.offer(offers, level=b["level"], lang=lang or SPEAK_LANG)
+        return []
+
+    def _auto_ocr(self, data: dict, level: int) -> list[str]:
         now = self.clock()
-        # periodic fallback: keep looking for an augment screen between levels
-        if (self.ocr_enabled and self.state.get("pending") is None and self.want_level == 0
-                and now - self.last_try >= OCR_RETRY_SEC * 2):
-            self.want_level, self.tries = (level or self.last_level or 1), 0
-        if self.ocr_enabled and self.want_level and now - self.last_try >= OCR_RETRY_SEC:
-            self.last_try = now
-            self.tries += 1
-            lines = self.read_screen(level=self.want_level, quiet=True)
-            if lines is not None:
-                if self.want_level not in self.state.get("levels_done", []):
-                    self.state["levels_done"].append(self.want_level)
-                self.want_level = 0
-                self.tries = 0
-                self.save()
-                if lines:
-                    out += lines
-            else:
-                if self.tries % 5 == 1:
-                    print("[MAYHEM] Chưa đọc được thẻ lõi trên màn hình, đang thử lại...", flush=True)
-                if self.tries >= OCR_MAX_TRIES:
-                    self.want_level = 0
-                    self.tries = 0
-        # reroll detection: while a pick screen is pending, re-read periodically
-        pend = self.state.get("pending")
-        if self.ocr_enabled and pend is not None and now - self.last_try >= OCR_RETRY_SEC * 2:
-            self.last_try = now
-            lines = self.read_screen(level=pend.get("level", 0) or 0, quiet=True)
-            if lines:
-                out += lines
+        out = self._collect(now)
+        b = self.burst
+        if b is not None:
+            if not is_mayhem(data):
+                self.cancel_ocr()
+            elif level > b["level"]:
+                out += self._end_burst("người chơi đã lên cấp tiếp")
+            elif now - b["start"] > AUTO_OCR_WINDOW_SEC:
+                out += self._end_burst(f"quá hạn {AUTO_OCR_WINDOW_SEC:.0f}s", advise_partial=True)
+            elif b["tries"] >= AUTO_OCR_MAX_TRIES and self._job is None:
+                out += self._end_burst("hết lượt đọc", advise_partial=True)
+        if self.burst is None:
+            why = self._auto_gate(data, level)
+            if why:
+                self._skip(why)
+                return out
+            self._last_skip = ""
+            self.burst = {"level": level, "start": now, "tries": 0, "last": -999.0, "best": None}
+        b = self.burst
+        if self._job is None and b["tries"] < AUTO_OCR_MAX_TRIES and now - b["last"] >= AUTO_OCR_GAP_SEC:
+            b["tries"] += 1
+            b["last"] = now
+            log(f"[MAYHEM] OCR chạy (auto-level): mốc cấp {b['level']}, lần {b['tries']}/{AUTO_OCR_MAX_TRIES}")
+            self._start_job(b["level"])
+            out += self._collect(now)  # inline mode finishes at once
         return out
 
     # ---- offers / picks ----
     def read_screen(self, level: int = 0, quiet: bool = False) -> list[str] | None:
-        if not self.ocr_enabled:
-            if quiet:
-                return None
-            return ["OCR đang tắt. Bấm nút OCR hoặc dùng --ocr để bật, hoặc gõ tên thẻ."]
-        res = self.ocr()
+        """Button / manual read: always runs now, cancels any in-flight auto run and resets the burst."""
+        b = self.burst
+        if self._job is not None:
+            self._job["cancelled"] = True
+            self._job = None
+        level = level or (b["level"] if b else 0)
+        log("[MAYHEM] OCR chạy (button)" + (f": mốc cấp {level}" if level else ""))
+        self.ocr_runs.append(("button", level))
+        res = self._run_ocr()
         offers, lang = offers_from_ocr(res, self.db)
+        if b is not None and self.burst is b:
+            if len(offers) >= AUTO_OCR_MIN_CARDS:
+                self._end_burst("đã đọc bằng nút")
+            else:  # reset the burst: fresh tries and window from now
+                b.update(start=self.clock(), tries=0, last=self.clock())
         if len(offers) < 2:
             if quiet:
                 return None
@@ -1393,7 +1694,7 @@ class MayhemAdvisor:
         self.state["advised"] = int(self.state.get("advised", 0)) + 1
         self.save()
         self._write_advice(full)
-        print("[MAYHEM]\n" + full, flush=True)
+        log("[MAYHEM]\n" + full)
         return out + [speech]
 
     def offer_names(self, names: list[str], level: int = 0) -> list[str]:
@@ -1425,6 +1726,8 @@ class MayhemAdvisor:
             return ["Không xác định được thẻ đã chọn."]
         if aug["id"] not in self.state["picks"]:
             self.state["picks"].append(aug["id"])
+        if self.burst is not None:
+            self._end_burst("người chơi đã chọn lõi")
         if pend:
             self.state["offers"].append({"ids": pend["ids"], "chosen": aug["id"], "level": pend.get("level", 0)})
             self.state["pending"] = None
@@ -1432,6 +1735,30 @@ class MayhemAdvisor:
         lang = (pend or {}).get("lang", SPEAK_LANG)
         hint = combo_hint(self.prof, self.picks()) if self.prof else ""
         return [f"Đã ghi nhận {aug_name(aug, lang)}. {hint}".strip()]
+
+    def pick(self, idx: object) -> list[str]:
+        """Player confirms the card taken (overlay badge/button, cmd "pick", 1..PICK_MAX). Riot exposes no
+        chosen augment, so this is the only source besides typing; it is saved in current_game.json."""
+        try:
+            i = int(str(idx).strip())
+        except ValueError:
+            return ["Số thẻ không hợp lệ."]
+        pend = self.state.get("pending")
+        if not pend or not pend.get("ids"):
+            return ["Chưa có thẻ lõi nào đang chờ chọn. Bấm OCR khi màn chọn lõi hiện ra."]
+        n = min(PICK_MAX, len(pend["ids"]))
+        if not 1 <= i <= n:
+            return [f"Chỉ chọn thẻ từ 1 đến {n}."]
+        aug = self.db.by_id.get(pend["ids"][i - 1])
+        out = self.choose(str(i))
+        log(f"[MAYHEM] Xác nhận lõi thẻ {i}: {aug['name_en'] if aug else '?'}; đang có: "
+            + ", ".join(a["name_en"] for a in self.picks()))
+        items = self.items_db()
+        need = mb.augment_items([aug], items) if aug and items else []
+        if need:
+            out.append(f"Lõi này cần {self.item_name(need[0][0])}: mua món đó trước.")
+            self._build_t = -1e9  # re-evaluate the buy list on the next poll
+        return out
 
     def on_key(self, ch: str) -> list[str]:
         ch = (ch or "").lower()
@@ -1462,7 +1789,7 @@ class MayhemAdvisor:
 
 def _speak(lines: list[str], voice: bool) -> None:
     for l in lines:
-        print(l, flush=True)
+        log(l)
     if voice and lines:
         try:
             from lol_coach import speak  # noqa: PLC0415  (lazy: lol_coach imports this module)
@@ -1508,7 +1835,7 @@ def run_demo() -> None:
                                            for n, x in screens[cur["i"]]]}
 
     t0 = [1000.0]
-    adv = MayhemAdvisor(base=base, db=db, champs={}, ocr=fake_ocr, online=False, clock=lambda: t0[0])
+    adv = MayhemAdvisor(base=base, db=db, champs={}, ocr=fake_ocr, online=False, clock=lambda: t0[0], ocr_async=False)
 
     def game(t: float, level: int) -> dict:
         return {"gameData": {"gameTime": t, "gameMode": "KIWI", "mapNumber": 12},
@@ -1520,7 +1847,6 @@ def run_demo() -> None:
     for t, lv, scr, pick in plan:
         t0[0] = 1000.0 + t
         cur["i"] = scr
-        adv.last_try = -999.0
         for line in adv.step(game(t, lv)):
             print("[NÓI] " + line, flush=True)
         if pick:
@@ -1535,8 +1861,14 @@ def main(argv: list[str]) -> None:
         return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else None
 
     voice = "--say" in argv
-    if "--update-data" in argv:
+    if "--update-data-legacy" in argv:
         update_data(keep_raw="--keep-raw" in argv)
+    elif "--update-data" in argv:
+        st = ms.get_store(MAYHEM_DIR / "store")
+        st.refresh(force="--force" in argv)
+        print(f"Kho lõi: {len(st.augments)} lõi, Data Dragon {st.meta.get('dd_version')}, ARAMKit "
+              f"{st.meta.get('ak_version')} ({st.meta.get('ak_dataDate')}), {len(st.champions)} tướng, "
+              f"{len(st.items)} món đồ. Thư mục {st.folder}")
     elif "--dump" in argv:
         data = fetch_live(timeout=5)
         if not data:
@@ -1547,6 +1879,9 @@ def main(argv: list[str]) -> None:
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         gd = data.get("gameData", {})
         print(f"Đã lưu {path}\ngameMode={gd.get('gameMode')} mapNumber={gd.get('mapNumber')}")
+        mode = str(gd.get("gameMode", "")).upper()
+        print(f"MAYHEM_MODES hiện tại: {sorted(MAYHEM_MODES)}" + ("" if mode in MAYHEM_MODES or mode in ("ARAM", "CLASSIC") else
+              f"  -> nếu đây là trận Mayhem, thêm '{mode}' vào {MODES_ENV} hoặc {MAYHEM_DIR / CONFIG_NAME}"))
         fields = find_augment_fields(data)
         print("Trường có chữ 'augment':", [p for p, _ in fields] or "không có")
         evs = {e.get("EventName") for e in (data.get("events") or {}).get("Events", [])}
@@ -1555,7 +1890,7 @@ def main(argv: list[str]) -> None:
         db = AugmentDB.load()
         out = MAYHEM_DIR / "calibrate.png"
         MAYHEM_DIR.mkdir(parents=True, exist_ok=True)
-        res = windows_ocr(calibrate_out=out)
+        res = windows_ocr(calibrate_out=out, timeout=20.0)
         if res:
             print(f"Ảnh: {out}  ({res.get('width')}x{res.get('height')}, OCR {res.get('lang')})")
             print(f"Khung OCR_REGION={OCR_REGION} (xanh lá), dòng đọc được (hồng):")
@@ -1580,7 +1915,8 @@ def main(argv: list[str]) -> None:
         print(json.dumps(adv.state, ensure_ascii=False, indent=1))
         print("Đã chọn:", [a["name_en"] for a in adv.picks()])
         print(f"Dữ liệu lõi: {adv.db.source}, bản {adv.db.patch}, {len(adv.db.augs)} lõi; "
-              f"tierlist: {adv.db.tier_source or 'không có'}")
+              f"tierlist: {adv.db.tier_source or 'không có'}; số liệu thật: {adv.db.data_source() or 'chưa có'}")
+        print(f"MAYHEM_MODES: {sorted(MAYHEM_MODES)}")
     elif "--reset" in argv:
         MayhemAdvisor(online=False).reset()
         print("Đã xoá trạng thái trận.")

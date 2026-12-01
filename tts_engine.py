@@ -9,7 +9,8 @@ instead of synth + audio. Lines carry a TTL and are dropped when stale.
     engine.close()
 
 Stdlib only; uses the edge_tts library in-process when importable, else the
-edge-tts CLI. Playback via ffplay.
+edge-tts CLI, then an installed vi-VN SAPI voice. Vietnamese voices only: no English
+fallback; VietnameseVoiceError when none is available. Playback via ffplay.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+from logutil import log
 
 try:
     import edge_tts  # type: ignore
@@ -131,8 +134,25 @@ class EdgeSynth:
             Path(tmp).unlink(missing_ok=True)
 
 
+class VietnameseVoiceError(RuntimeError):
+    """No Vietnamese voice is available; the coach never falls back to another language."""
+
+
+def require_vietnamese_voice(voice: str) -> str:
+    if not (voice or "").lower().startswith("vi-"):
+        raise VietnameseVoiceError(
+            f"Giọng TTS '{voice}' không phải tiếng Việt. Chỉ hỗ trợ giọng vi-VN "
+            "(vd: vi-VN-HoaiMyNeural, vi-VN-NamMinhNeural)."
+        )
+    return voice
+
+
 class SapiSynth:
-    """Fallback synth using Windows System.Speech (SAPI). Produces wav bytes."""
+    """Offline synth using Windows System.Speech (SAPI) with an installed vi-VN voice only.
+
+    Never uses the system default voice (usually English): if no Vietnamese SAPI voice is
+    installed, raises VietnameseVoiceError. Produces wav bytes.
+    """
 
     def __call__(self, text: str, voice: str, rate: str) -> bytes:
         fd, tmp = tempfile.mkstemp(suffix=".wav", prefix="lol_tts_sapi_")
@@ -144,6 +164,9 @@ class SapiSynth:
         ps = (
             "Add-Type -AssemblyName System.Speech\n"
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer\n"
+            "$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like 'vi*' } | Select-Object -First 1\n"
+            "if (-not $v) { $s.Dispose(); exit 3 }\n"
+            "$s.SelectVoice($v.VoiceInfo.Name)\n"
             f"$s.SetOutputToWaveFile('{tmp}')\n"
             f"$t = [System.IO.File]::ReadAllText('{txt_path}')\n"
             "$s.Speak($t)\n"
@@ -151,11 +174,15 @@ class SapiSynth:
         )
         Path(ps_path).write_text(ps, encoding="utf-8")
         try:
-            subprocess.run(
+            r = subprocess.run(
                 ["powershell", "-NoProfile", "-File", ps_path],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                check=True, timeout=SYNTH_TIMEOUT, creationflags=_NO_WINDOW,
+                timeout=SYNTH_TIMEOUT, creationflags=_NO_WINDOW,
             )
+            if r.returncode == 3:
+                raise VietnameseVoiceError("Windows không có giọng SAPI tiếng Việt (vi-VN) được cài đặt")
+            if r.returncode != 0:
+                raise RuntimeError(f"SAPI lỗi (mã {r.returncode})")
             data = Path(tmp).read_bytes()
             if not data:
                 raise RuntimeError("SAPI wrote no audio")
@@ -169,17 +196,24 @@ class SapiSynth:
 
 
 class MultiSynth:
-    """Try edge-tts first, then SAPI as a last resort."""
+    """Try edge-tts (vi-VN neural) first, then an installed vi-VN SAPI voice. Vietnamese only."""
 
     def __init__(self) -> None:
         self._edge = EdgeSynth()
         self._sapi = SapiSynth()
 
     def __call__(self, text: str, voice: str, rate: str) -> bytes:
+        require_vietnamese_voice(voice)
         try:
             return self._edge(text, voice, rate)
-        except Exception:
-            return self._sapi(text, voice, rate)
+        except Exception as edge_err:
+            try:
+                return self._sapi(text, voice, rate)
+            except Exception as sapi_err:
+                raise VietnameseVoiceError(
+                    f"Không có giọng tiếng Việt khả dụng: edge-tts {voice} lỗi "
+                    f"({type(edge_err).__name__}: {edge_err}); SAPI: {sapi_err}"
+                ) from sapi_err
 
 
 class FfplayPlayer:
@@ -234,9 +268,9 @@ class _Item:
 
 
 class TTSEngine:
-    def __init__(self, voice: str = "vi-VN-HoaiMyNeural", rate: str = "+25%", print_fn=print,
+    def __init__(self, voice: str = "vi-VN-HoaiMyNeural", rate: str = "+25%", print_fn=log,
                  synth=None, player=None) -> None:
-        self.voice = voice
+        self.voice = require_vietnamese_voice(voice)
         self.rate = rate
         self._print = print_fn
         self._synth = synth if synth is not None else MultiSynth()
@@ -388,6 +422,9 @@ class TTSEngine:
                     return
                 try:
                     item.path = self._get_audio(item.text)
+                except VietnameseVoiceError as e:
+                    self._log_error("synth", f"[COACH] (LỖI giọng tiếng Việt: {e}; tạm bỏ qua)")
+                    continue
                 except Exception as e:
                     self._log_error("synth", f"[COACH] (không tổng hợp được giọng nói, có thể mất mạng: {type(e).__name__}; tạm bỏ qua)")
                     continue

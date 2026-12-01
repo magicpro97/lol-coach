@@ -64,6 +64,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from logutil import log
+
 DRAFT_DIR = Path.home() / "lol_coach_logs" / "draft"
 ROLES = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
 ROLE_VI = {"TOP": "đường trên", "JUNGLE": "đi rừng", "MIDDLE": "đường giữa", "BOTTOM": "xạ thủ", "UTILITY": "hỗ trợ"}
@@ -628,7 +630,7 @@ class ChampDB:
         if isinstance(summary, list):
             for row in summary:
                 cid, alias = row.get("id"), row.get("alias") or row.get("name")
-                if not isinstance(cid, int) or cid <= 0 or not alias:
+                if not isinstance(cid, int) or not 0 < cid < 1000 or not alias:  # >=1000: TFT/arena skins like Jade_Annie
                     continue
                 k = norm(alias)
                 if k in champs:
@@ -1257,26 +1259,10 @@ class Analyzer:
         mine = me.key if me and me.key else None
         out: list[tuple[str, float, str]] = []
         blocked = self.unavailable(d) | ({mine} if mine else set())
-        if mine:
-            for (r, enemy), entries in COUNTERS.items():
-                if r != role:
-                    continue
-                for ck, why in entries:
-                    if ck == mine and enemy not in blocked:
-                        out.append((enemy, 3.0 + self.tier_bonus(enemy, role),
-                                    f"{self.n(enemy)} bị {self.n(mine)} khắc chế, không cần cấm"))
-            # dangerous: champions that counter MY champion -> those are ban candidates
-            danger = []
-            for ck, why in COUNTERS.get((role, mine), []):
-                pass
-            for (r, enemy), entries in COUNTERS.items():
-                pass
-            out = []
-            # champions listed as counters to my champion in my lane
+        if mine:  # champions listed as counters to MY champion in my lane are the ban candidates
             for ck, why in COUNTERS.get((role, mine), []):
                 if ck not in blocked:
-                    danger.append((ck, 3.0 + self.tier_bonus(ck, role), f"{self.n(ck)} khắc chế {self.n(mine)}: {why}"))
-            out.extend(danger)
+                    out.append((ck, 3.0 + self.tier_bonus(ck, role), f"{self.n(ck)} khắc chế {self.n(mine)}: {why}"))
         for (k, r), t in self.tiers.get("table", {}).items():
             if r == role and t in ("S+", "S") and k not in blocked and k != mine and all(k != o[0] for o in out):
                 out.append((k, 1.0 + TIER_BONUS[t], f"{self.n(k)} đang {t} ở {ROLE_VI[role]} bản {self.tiers.get('patch')}"))
@@ -1305,7 +1291,7 @@ class Analyzer:
             parts.append("Phép bổ trợ: nên mang Thiêu đốt để giảm hồi máu")
         elif any(e.key in HEALERS for e in enemies) and len([e for e in enemies if e.key in HEALERS]) >= 2:
             parts.append("Trang bị: nên có Giảm hồi máu sớm")
-        return ". ".join(parts) + "."
+        return ". ".join(x.rstrip(". ") for x in parts) + "."
 
     def aram(self, d: Draft, allies: list[Champ]) -> str | None:
         me = d.me
@@ -1464,7 +1450,7 @@ class DraftCoach:
         self.last_spoken_at = now
         self.printer(f"[PICK] {text}")
         try:
-            self._speak(text, category="draft", ttl=15.0)
+            self._speak(text, priority="high" if urgent else "low", category="draft", ttl=15.0)
         except TypeError:
             self._speak(text)
         return True
@@ -1506,7 +1492,7 @@ class DraftCoach:
             sig = tuple(sorted(d.bench)) + ((me.key,) if me else ())
             if sig != self.bench_sig:
                 self.bench_sig, self.bench_changed_at = sig, now
-            if an.bench_line and now - (self.bench_changed_at or now) >= DEBOUNCE_SEC:
+            if an.bench_line and self.bench_changed_at is not None and now - self.bench_changed_at >= DEBOUNCE_SEC:
                 say(an.bench_line)
             return out
         # ban turn (or ban phase before my pick)
@@ -1545,7 +1531,7 @@ class DraftCoach:
         sig = tuple(sorted((e.key or "", e.locked) for e in d.enemies if e.key))
         if sig != self.enemy_sig:
             self.enemy_sig, self.enemy_changed_at = sig, now
-        if (sig and sig != self.enemy_spoken_sig and now - (self.enemy_changed_at or now) >= DEBOUNCE_SEC
+        if (sig and sig != self.enemy_spoken_sig and self.enemy_changed_at is not None and now - self.enemy_changed_at >= DEBOUNCE_SEC
                 and not (me and me.locked)):
             c = counter_text(an, self.az)
             if c is None and an.threats:
@@ -1617,7 +1603,7 @@ def run_loop(speak, stop: threading.Event = _STOP) -> None:
             coach.feed(phase, d)
             stop.wait(1.0 if phase == "ChampSelect" else 3.0)
         except Exception as exc:  # never kill the voice coach
-            print(f"[PICK] lỗi draft coach: {exc}", flush=True)
+            log(f"[PICK] lỗi draft coach: {exc}")
             stop.wait(3.0)
 
 
@@ -1657,7 +1643,7 @@ def once() -> int:
     except OSError:
         pass
     for line in filter(None, [counter_text(an, az), synergy_text(an, az), gaps_text(an), an.lock_line]):
-        print("[PICK] " + line)
+        log("[PICK] " + line)
     return 0
 
 

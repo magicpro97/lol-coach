@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import random
+import socket
 import ssl
 import sys
 import tempfile
@@ -13,12 +14,20 @@ import urllib.request
 from pathlib import Path
 
 from tts_engine import TTSEngine
+from logutil import log
+from item_names import item_name, ensure_loaded as _items_ensure_loaded  # Vietnamese item names by ID (Data Dragon vi_VN)
+from tip_selector import TipSelector  # score + phase weight + anti-repeat: one line per turn
 
 try:  # ponytail: ARAM Mayhem augment coach (optional, stdlib)
     from aram_mayhem import MayhemAdvisor, is_aram as _mayhem_is_aram
 except Exception:
     MayhemAdvisor = None
     _mayhem_is_aram = lambda d: False
+
+try:  # champion-select coach (own read-only LCU thread); old pick_advice is the fallback
+    import draft_coach as _draft
+except Exception:
+    _draft = None
 
 try:  # ponytail: Windows console key 'j' (enemy jungler answer); absent elsewhere
     import msvcrt
@@ -27,7 +36,9 @@ except ImportError:
 
 API_URL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 LOG_DIR = Path.home() / "lol_coach_logs"
-POLL_SEC = 2
+POLL_SEC = 0.5  # in game: tip latency is ~half this interval on average
+POLL_IDLE_SEC = 2.0  # no game running
+API_CONNECT_TIMEOUT = 0.3  # Windows retries a refused localhost connect for ~2 s; fail fast instead
 VOICE = "vi-VN-HoaiMyNeural"  # HoaiMy (nu) hoac NamMinh (nam)
 SPEECH_RATE = "+25%"
 
@@ -172,6 +183,7 @@ DEATH_ADVICE = {
     "bị gank hoặc phản gank, thiếu tầm nhìn": "Trước khi gank, xem rừng địch lần cuối ở đâu và cắm mắt bụi gần lane.",
     "lặn trụ hỏng": "Chỉ lặn trụ khi có lính trong trụ và đồng đội đỡ đòn trụ trước.",
     "thua đổi chiêu tay đôi": "Đánh tay đôi khi hơn cấp hoặc hơn đồ, không thì kéo về gần đồng đội.",
+    "bị bắt cả đôi cùng ADC": "Khi địch vào đủ người thì lùi cùng ADC về phía trụ, đừng đứng ngang hàng với ADC.",
 }
 
 # ponytail: live API names champion kills "ChampionKill"; "Kill" kept for older mocks
@@ -181,13 +193,20 @@ CATCHUP_MIN_T = 60.0
 OBJ_VI = {"DragonKill": "Rồng", "BaronKill": "Baron", "HeraldKill": "Sứ Giả", "HordeKill": "Bọ Hư Không"}
 LANE_VI = {"TOP": "đường trên", "MIDDLE": "đường giữa", "BOTTOM": "đường dưới", "UTILITY": "đường dưới"}
 LANE_SIDE = {"TOP": "top", "BOTTOM": "bot", "UTILITY": "bot"}  # mid has no side
+# lane question (asked once, only when the API has no position and nothing infers it)
+POS_KEYS = {"1": "TOP", "2": "JUNGLE", "3": "MIDDLE", "4": "BOTTOM", "5": "UTILITY"}
+POS_VI = {"TOP": "đường trên", "JUNGLE": "đi rừng", "MIDDLE": "đường giữa", "BOTTOM": "xạ thủ đường dưới", "UTILITY": "hỗ trợ"}
+# Beacon-style detectors
+FIGHT_WINDOW, FIGHT_MIN_KILLS = 10.0, 3  # teamfight = 3+ champion kills inside 10 s
+LOW_HP_BACK = 0.30  # laners: below this HP fraction, back off / recall
+TAB_CHECK_GAP = 300.0  # "press Tab" reminder interval after laning
 
 # ponytail: Riot Live Client API uses a self-signed local cert on 127.0.0.1:2999
 _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
-_TTS = TTSEngine(voice=VOICE, rate=SPEECH_RATE, print_fn=lambda m: print(m, flush=True))
+_TTS = TTSEngine(voice=VOICE, rate=SPEECH_RATE, print_fn=log)
 
 _HIGH_KEYS = ("giây ra ", "ra Rồng", "ra Baron", "Sứ Giả", "Bọ Hư Không", "Rừng địch", "rừng địch", "Ưu tiên gank", "lặn trụ", "Ăn Baron", "Mất dấu")
 
@@ -202,16 +221,34 @@ def _tip_meta(text: str) -> tuple[str, str | None]:
 
 
 def speak(text: str, priority: str = "low", category: str | None = None, ttl: float | None = None) -> None:
-    print(f"[COACH] {text}", flush=True)
+    log(f"[COACH] {text}")
     _TTS.speak(text, priority=priority, category=category, ttl=ttl)
 
 
+def _api_port_open() -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", 2999), timeout=API_CONNECT_TIMEOUT):
+            return True
+    except OSError:
+        return False
+
+
+_API_UP = False
+
+
 def fetch_game_data() -> dict | None:
+    global _API_UP
+    # ponytail: only probe while the API was down; in game the single urlopen keeps its 2 s read timeout
+    if not _API_UP and not _api_port_open():
+        return None
     try:
         with urllib.request.urlopen(API_URL, context=_SSL_CTX, timeout=2) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            data = json.loads(resp.read().decode("utf-8"))
+        _API_UP = True
+        return data
     # ponytail: game closes the socket at match end -> RemoteDisconnected, not URLError; poll loop must never die
     except (OSError, ValueError, http.client.HTTPException):
+        _API_UP = False
         return None
 
 
@@ -265,6 +302,139 @@ JUNGLE_SELF_TIPS = {
     "Warwick": "Rừng Warwick: gank cấp 3 rất mạnh, đuổi theo đường máu thấp, R khống chế mục tiêu cho đồng đội.",
     "MasterYi": "Rừng Master Yi: farm ổn định tới hai món, chỉ vào giao tranh sau khi địch đã dùng khống chế.",
 }
+
+# ---------------------------------------------------------------------------
+# SUPPORT (position "UTILITY") coaching. ponytail: META HEURISTICS (patch 16.21), tune here only.
+# Wording is informational ("có thể", "nên cân nhắc"), never orders; nothing reads game memory.
+# ---------------------------------------------------------------------------
+SUP_CLASS = {}
+for _cls, _names in {
+    "enchanter": "Lulu Janna Soraka Nami Sona Yuumi Karma Seraphine Milio Renata",
+    "engage": "Leona Alistar Braum Rell Taric Rakan",
+    "pick": "Blitzcrank Thresh Pyke Nautilus Bard",
+    "poke": "Lux Zyra Brand Xerath Velkoz Zilean Morgana",
+}.items():
+    for _n in _names.split():
+        SUP_CLASS[_n.lower()] = _cls
+SUP_PLAN = {
+    "enchanter": "kiểu bảo vệ và hồi phục: cấp 1 có thể giữ máu và chiêu bảo vệ, cấu nhẹ khi địch đánh lính. Thường giữ lính gần trụ nhà để ADC farm an toàn, đẩy nhanh chỉ khi muốn về mua đồ",
+    "engage": "kiểu mở giao tranh: cấp 1 nên cân nhắc đứng sau lính, chờ cấp 2 để vào cùng ADC. Có thể giữ lính ở giữa đường để địch bước lên, chỉ đẩy nhanh khi muốn cắm mắt",
+    "pick": "kiểu bắt lẻ: cấp 1 nên cân nhắc cấu máu từ bụi, giữ chiêu bắt cho lúc địch bước lên. Có thể giữ lính gần trụ nhà để địch phải bước ra mới có đường bắt",
+    "poke": "kiểu cấu máu: cấp 1 có thể cấu máu địch khi đánh lính để ép họ lùi. Thường đẩy lính nhanh hơn để ép trụ, rồi về mua đồ khi lính đã vào trụ địch",
+}
+SUP_PLAN_DEFAULT = "kiểu linh hoạt: cấp 1 nên cân nhắc đi theo nhịp của ADC, giữ chiêu cho lúc địch vào. Có thể giữ lính gần trụ nhà cho an toàn"
+SUP_VS = {
+    "leona": "Leona có thể lao vào từ cấp 2, nên đứng sau lính và giữ khoảng cách khi chiêu E của họ sẵn sàng",
+    "nautilus": "Nautilus móc từ bụi, nên cân nhắc đứng lệch đường lính và cắm mắt bụi đường trước",
+    "alistar": "Alistar có thể húc rồi hất từ cấp 2, nên tránh đứng sát đường lính khi họ đủ năng lượng",
+    "thresh": "Thresh móc rồi kéo ADC, có thể giữ lính che đường móc và để ý đèn lồng",
+    "blitzcrank": "Blitzcrank kéo từ bụi, nên đứng sau lính và để ý lượt Q của họ trước khi bước lên",
+    "pyke": "Pyke móc xuyên lính, nên cân nhắc đứng xa ADC và cắm mắt bụi để không bị kéo",
+    "morgana": "Morgana trói bằng Q, có thể đứng lệch đường chiêu và giữ khống chế cho lúc địch lao vào",
+    "lux": "Lux trói và cấu máu từ xa, có thể đứng sau lính và né Q trước khi giao tranh",
+    "zyra": "Zyra đặt hạt và cấu máu, nên cân nhắc tránh vùng cây và không đứng yên trong tầm E",
+    "brand": "Brand cấu máu rồi đốt, có thể giữ khoảng cách khỏi lính khi Q của họ sẵn sàng",
+    "xerath": "Xerath cấu máu tầm xa, nên cân nhắc đứng sau lính và né chiêu E và Q của họ",
+    "velkoz": "Vel'Koz cấu máu tầm xa, có thể né chiêu Q và đứng ngoài tầm của họ",
+    "karma": "Karma cấu máu khi đang trên lane, có thể trade ngược lúc Q của họ hồi",
+    "soraka": "Soraka thiên về hồi phục, có thể ép trade ngắn lúc chiêu hồi và cân nhắc Giảm Hồi Máu sớm",
+    "nami": "Nami hồi và khống chế, có thể ép trade khi bong bóng Q của họ hồi chiêu",
+    "janna": "Janna thiên về phòng thủ, có thể trade ngắn lúc chiêu hồi, cẩn thận khi gió thổi ngược",
+    "lulu": "Lulu cấu máu và bảo vệ, có thể ép trade lúc chiêu hồi và để ý biến hình",
+    "sona": "Sona cấu máu liên tục, nên cân nhắc né Q và trade ngược khi cô ấy dùng chiêu",
+    "milio": "Milio hồi và tăng tầm đánh, có thể ép trade khi chiêu hồi và để ý khiên",
+    "braum": "Braum đánh ngắn để cộng dồn dấu, nên cân nhắc tránh để đủ 4 dấu",
+    "rell": "Rell có thể lao vào mở giao tranh, nên đứng sau lính và để ý khi cô ấy lên cấp 2",
+    "rakan": "Rakan lao và bay cùng đồng đội, có thể giữ khoảng cách khi E hồi chiêu",
+    "bard": "Bard nhiều khống chế và đồng hành, nên cân nhắc cắm mắt bụi và để ý đường tắt",
+    "taric": "Taric chờ hồi chiêu rồi vào, có thể ép trade khi chiêu E của họ hồi",
+    "seraphine": "Seraphine cấu máu từ xa, có thể né Q và cân nhắc trade ngược sau lượt đánh",
+    "yuumi": "Yuumi bám ADC, có thể cân nhắc ép trade vào ADC khi chiêu của họ hồi",
+    "zilean": "Zilean đặt bom cấu máu, nên cân nhắc né bom và không đứng trong vùng bom",
+    "renata": "Renata có thể đẩy lùi và hồi, nên giữ khoảng cách khi chiêu E của họ hồi",
+}
+SUP_FIGHT = {
+    "enchanter": "có thể giữ chiêu bảo vệ cho chủ lực, đứng sau ADC và dùng chiêu cuối khi đồng đội sắp chết",
+    "engage": "có thể mở giao tranh khi cả team có mặt, nhắm mục tiêu mỏng nhất và giữ chiêu cuối cho lúc quyết định",
+    "pick": "có thể nhắm mục tiêu mỏng nhất để bắt, hiệu quả hơn khi địch đứng lệch khỏi tuyến đầu",
+    "poke": "có thể cấu máu từ xa và giữ khống chế cho người lao vào",
+}
+SUP_FIGHT_DEFAULT = "nên cân nhắc đứng gần ADC và giữ chiêu cuối cho chủ lực"
+SUP_ULT_TIPS = {
+    "enchanter": "chiêu cuối có thể giữ cho chủ lực của team",
+    "engage": "chiêu cuối có thể dùng mở giao tranh khi ADC đã sẵn sàng",
+    "pick": "chiêu cuối có thể dùng cho mục tiêu mỏng nhất của địch",
+    "poke": "chiêu cuối có thể dùng khi địch dồn lại để dồn sát thương",
+}
+ASSASSINS = {"Zed", "Talon", "Khazix", "Rengar", "Akali", "Katarina", "Qiyana", "Fizz", "Evelynn", "Naafiri", "Leblanc", "Kayn", "Nocturne", "Shaco", "Pyke"}
+_ASSASSINS_N = {_n.lower() for _n in ASSASSINS}
+# vision score per minute targets: (from second, per minute). 0.8/min by 10:00, 1.0/min mid-game (verify in Practice Tool)
+SUP_VIS_TARGETS = ((0.0, 0.5), (300.0, 0.6), (600.0, 0.8), (900.0, 1.0))
+SUP_GOLD_WARN, SUP_GOLD_EARLY_UNTIL = 1000, 720.0  # lower than other roles (1300) before 12:00
+SUP_FIRST_BACK = (500, 1100)  # first back window in gold; quest progress is unreadable from the API
+SUP_KP_TARGET = 60  # percent
+SUP_OBJ_WARN = (60, 90)  # seconds before the objective to ward its pit
+SUP_ROAM_MIN_T = 180.0
+SUP_LENS_LEVEL = 9  # trinket swap to ORACLE_LENS
+SUP_ROAM_GAP = 240.0  # min seconds between "roam window" reminders
+SUP_ADC_DEAD_GAP = 90.0  # min seconds between "ADC down / enemy bot down" calls
+SUP_KP_CHECK = 300.0  # kill participation check cadence after 15:00
+# live API item ids (verify after big item patches)
+CONTROL_WARD, STEALTH_WARD, ORACLE_LENS = 2055, 3340, 3364
+SUP_ITEM_START = 3865  # support quest item, first of the line
+SUP_QUEST_ITEMS = {3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877}  # support quest line + its 5 upgrades
+SUP_QUEST_DONE = 3867  # quest finished, pick the upgrade in the shop
+ANTIHEAL_SUP = 3011  # support anti-heal item
+LOCKET = 3190
+SUP_BUILD = {  # ponytail: heuristic first items per style (item IDs), tune per patch: (first options, then options)
+    "enchanter": ((6617, 3504), (3107, 3222)),
+    "engage": ((3190, 3050), (3109,)),
+    "pick": ((3190, 3002), (3050,)),
+    "poke": ((6653, 4005), (3157,)),
+}
+
+
+def _or_items(ids) -> str:
+    return " hoặc ".join(item_name(i) for i in ids)
+
+
+def sup_build_text(cls: str) -> str:
+    b = SUP_BUILD.get(cls)
+    if not b:
+        return f"món bảo vệ đồng đội như {item_name(LOCKET)}, sau đó tùy đội hình địch"
+    return f"{_or_items(b[0])}, sau đó {_or_items(b[1])}"
+# summoner spell cooldowns (seconds, no haste) for spells a support decides with
+SUP_SPELL_CD = {"SummonerExhaust": ("Kiệt Sức", 240), "SummonerDot": ("Thiêu Đốt", 180), "SummonerHeal": ("Hồi Máu", 240), "SummonerBarrier": ("Lá Chắn", 180)}
+
+
+def sup_vis_target(t: float) -> float:
+    return next(v for a, v in reversed(SUP_VIS_TARGETS) if t >= a)
+
+
+def _sup_class(champ: str) -> str:
+    return SUP_CLASS.get(_norm(champ).lower(), "")
+
+
+def _item_counts(p: dict) -> dict[int, int] | None:
+    # None = API sent no item list (mocks, loading screen): item-based calls stay silent
+    items = p.get("items")
+    if items is None:
+        return None
+    out: dict[int, int] = {}
+    for it in items:
+        iid = int(it.get("itemID") or 0)
+        out[iid] = out.get(iid, 0) + int(it.get("count") or 1)
+    return out
+
+
+def _spell_keys(p: dict) -> set[str]:
+    # rawDisplayName "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName" is locale-independent
+    keys = set()
+    for slot in (p.get("summonerSpells") or {}).values():
+        raw = str((slot or {}).get("rawDisplayName", ""))
+        keys.update(k for k in SUP_SPELL_CD if f"_{k}_" in raw)
+    return keys
+
 
 HEALERS = {"Aatrox", "Soraka", "DrMundo", "Vladimir", "Sylas", "Warwick", "Swain", "Briar", "Yuumi", "Zac"}
 TANKS = {"Malphite", "Rammus", "Ornn", "KSante", "Leona", "Nautilus", "Alistar", "Braum", "Maokai", "Sejuani", "Sion", "TahmKench"}
@@ -524,6 +694,12 @@ def pick_advice(enemy_names: list[str]) -> str | None:
     return "Chọn tướng: " + "; ".join(tips) + "."
 
 
+def _draft_running() -> bool:
+    try:
+        return _draft is not None and _draft.ensure_started(speak)
+    except Exception:
+        return False
+
 def champ_select_tip() -> str | None:
     for lockfile in LCU_LOCKFILES:
         try:
@@ -635,15 +811,71 @@ class Coach:
         self.ward_rise: tuple[float, float] | None = None
         self.lane_cs: dict[str, tuple[int, float, bool]] = {}
         self.death_causes: dict[str, int] = {}
+        # support state: roam / ADC-down calls, control ward purchases, kill participation
+        self.last_sup_roam = -999.0
+        self.last_sup_adc = -999.0
+        self.last_sup_cw = -999.0
+        self.last_sup_kp = -999.0
+        self.sup_cw_prev: int | None = None
+        self.sup_cw_buys = 0
         self.mode_off_printed = False
         self.last_t = 0.0
+        # score-based selection: detect() yields every candidate, step() speaks the best one per turn
+        self.selector = TipSelector()
+        self.kinds: dict[str, str] = {}  # explicit kind for lines the text classifier can't place
+        self.kill_log: dict[int, tuple[float, bool]] = {}  # kill EventID -> (time, enemy died)
+        self.last_teamfight = -999.0
+        self.opp_items_seen: set[int] | None = None
+        self.last_tab_check = -999.0
+        self.pos_override = ""
+        self.ask_keys = False  # main() sets True when console keys 1-5 can answer the lane question
+        self.asked_pos = False
 
     def step(self, data: dict) -> list[str]:
+        """Lines to speak now: the best-scoring candidate from detect(), at most one per turn."""
+        tips = self.detect(data)
+        t = float(data.get("gameData", {}).get("gameTime", 0.0))
+        return self.selector.select(tips, t, self.kinds)
+
+    def _tag(self, tips: list[str], text: str, kind: str) -> None:
+        self.kinds[text] = kind
+        tips.append(text)
+
+    def set_position(self, key: str) -> str | None:
+        pos = POS_KEYS.get(key)
+        if not pos:
+            return None
+        self.pos_override = pos
+        self.asked_pos = False
+        return f"Đã ghi nhận: {POS_VI[pos]}."
+
+    def _infer_pos(self, me: dict) -> str:
+        # Smite = jungle, support quest item = support; otherwise unknown
+        raw = " ".join(str((s or {}).get("rawDisplayName", "")) for s in (me.get("summonerSpells") or {}).values())
+        if "SummonerSmite" in raw:
+            return "JUNGLE"
+        counts = _item_counts(me)
+        if counts and counts.keys() & SUP_QUEST_ITEMS:
+            return "UTILITY"
+        return ""
+
+    def _ask_line(self, champ: str, pos: str) -> str | None:
+        # Sensii rule: ask only the fact that is missing, once; never when the API already has it
+        if champ and pos:
+            return None
+        if not pos and self.ask_keys:
+            self.asked_pos = True
+            return "Chưa rõ bạn đi đường nào: bấm 1 Trên, 2 Rừng, 3 Giữa, 4 Dưới, 5 Hỗ Trợ."
+        missing = " và ".join(w for w, ok in (("tướng", champ), ("đường", pos)) if not ok)
+        return f"Chưa rõ {missing} của bạn, coach dùng lời khuyên chung."
+
+    def detect(self, data: dict) -> list[str]:
+        """Every candidate line of this poll (detector output, unranked)."""
         if not mode_supported(data):
             if not self.mode_off_printed:
                 self.mode_off_printed = True
                 gd = data.get("gameData", {})
-                print(f"[COACH] Chế độ {gd.get('gameMode', '?')} (bản đồ {gd.get('mapNumber', '?')}): tắt coach, chỉ hỗ trợ Summoner's Rift.", flush=True)
+                log(f"[COACH] Chế độ {gd.get('gameMode', '?')} (bản đồ {gd.get('mapNumber', '?')}): tắt coach, chỉ hỗ trợ Summoner's Rift.")
             return []
         if not self.attached:
             self.attached = True
@@ -695,9 +927,14 @@ class Coach:
 
         my_team = me.get("team")
         my_champ = me.get("championName", "")
-        my_pos = me.get("position", "")
+        my_pos = me.get("position", "") or self.pos_override or self._infer_pos(me)
         is_support = my_pos == "UTILITY"
         is_jungle = my_pos == "JUNGLE"
+        if t >= 20 and "ask_facts" not in self.announced_phases:
+            self.announced_phases.add("ask_facts")
+            ask = self._ask_line(my_champ, my_pos)
+            if ask:
+                self._tag(tips, ask, "ask")
 
         if not self.announced_matchup:
             self.announced_matchup = True
@@ -717,6 +954,8 @@ class Coach:
             tank_cnt = sum(1 for e in enemies if e.get("championName") in TANKS)
             if tank_cnt >= 2:
                 tips.append("Địch nhiều chống chịu, nhớ lên Xuyên Giáp từ món thứ ba.")
+            for x in tips:  # opening matchup lines: plain tips, whatever words they contain
+                self.kinds.setdefault(x, "tip")
 
         if t < 30:
             return tips
@@ -750,16 +989,15 @@ class Coach:
             if t >= 60 and "jg_smite" not in self.announced_phases:
                 self.announced_phases.add("jg_smite")
                 tips.append(
-                    "Trừng Phạt: dùng cho quái lớn để giữ nhịp, nhưng luôn giữ một lượt khi gần Rồng, Sứ Giả hoặc Baron."
-                    f" Đầu game có {SMITE_CHARGES} lượt, mỗi lượt hồi {int(SMITE_RECHARGE)} giây: dùng một lượt ở bãi thứ hai để giữ máu."
+                    "Trừng Phạt: giữ một lượt khi gần Rồng, Sứ Giả hoặc Baron."
+                    f" Có {SMITE_CHARGES} lượt, mỗi lượt hồi {int(SMITE_RECHARGE)} giây."
                 )
             if t >= 30 and "jg_route" not in self.announced_phases and self.my_pred:
                 self.announced_phases.add("jg_route")
                 mp = self.my_pred
                 line = (
                     f"Bạn là {TEAM_VI.get(my_team, 'phe xanh')}, {my_champ}, lộ trình gợi ý {route_text(mp)}."
-                    f" Dự kiến xong vòng đầu khoảng {_mmss(mp['clear_end'])} {SIDE_VI[mp['end_side']]}, cửa gank đầu ở {mp['gank_lane']}."
-                    " Muốn gank đường nào thì bắt đầu ở phía ngược lại, về nhà khi đủ khoảng 1300 tiền hoặc sau vòng đầu có 2 bùa."
+                    f" Xong vòng đầu khoảng {_mmss(mp['clear_end'])} {SIDE_VI[mp['end_side']]}, gank đầu ở {mp['gank_lane']}."
                 )
                 if not mp["known"]:
                     line += " Chưa có dữ liệu riêng cho tướng này, dùng lộ trình chung."
@@ -772,8 +1010,8 @@ class Coach:
                     last_t = ep["timeline"][len(ep["order"])][0]
                     first_back = CAMP_SPAWN + ep["per_camp"] + (BUFF_RESPAWN if first in ("red", "blue") else SMALL_CAMP_RESPAWN)
                     tips.append(
-                        f"Dự đoán theo meta: bãi {CAMP_VI[last]} của địch dự kiến còn nguyên đến khoảng {_mmss(last_t)},"
-                        f" bãi {CAMP_VI[first]} địch hồi lại khoảng {_mmss(first_back)}. Cướp được khi đường gần có ưu thế."
+                        f"Cướp được bãi {CAMP_VI[last]} của địch dự kiến còn nguyên đến {_mmss(last_t)},"
+                        f" bãi {CAMP_VI[first]} hồi lại khoảng {_mmss(first_back)}. Chỉ vào khi đường gần có ưu thế."
                     )
         if ej and self.ejg.pred and t >= 30 and "ejg_meta" not in self.announced_phases:
             self.announced_phases.add("ejg_meta")
@@ -781,8 +1019,8 @@ class Coach:
             if t <= 150:
                 line = (
                     f"Dự đoán theo meta: rừng địch {ej.get('championName', '')} ({TEAM_VI.get(ej.get('team', ''), 'địch')})"
-                    f" thường bắt đầu {CAMP_VI[ep['order'][0]]} rồi {CAMP_VI[ep['order'][1]]}, dự kiến kết thúc {SIDE_VI[ep['end_side']]},"
-                    f" cửa gank đầu khoảng {_mmss(ep['gank_win'][0])} ở {ep['gank_lane']}."
+                    f" thường bắt đầu {CAMP_VI[ep['order'][0]]} rồi {CAMP_VI[ep['order'][1]]}, kết thúc {SIDE_VI[ep['end_side']]},"
+                    f" gank đầu khoảng {_mmss(ep['gank_win'][0])} ở {ep['gank_lane']}."
                 )
                 if not ep["known"]:
                     line += " Chưa có dữ liệu riêng cho tướng này."
@@ -790,13 +1028,16 @@ class Coach:
         if is_jungle:
             if t >= 165 and "jg_lvl3" not in self.announced_phases:
                 self.announced_phases.add("jg_lvl3")
-                tips.append("Cấp 3 rồi, cửa gank đầu tiên: chọn đường có lính đẩy về phía đồng đội và đối thủ đẩy cao. Không có cơ hội thì đi ăn Cua.")
+                tips.append("Cấp 3 rồi, cửa gank đầu: chọn đường có lính đẩy về phía đồng đội. Không có cơ hội thì ăn Cua.")
             if t >= SCUTTLE_SPAWN - 30 and "jg_scuttle" not in self.announced_phases:
                 self.announced_phases.add("jg_scuttle")
                 tips.append(f"Cua sông ra lúc {_mmss(SCUTTLE_SPAWN)}. Chỉ tranh Cua khi đường giữa và đường gần có ưu thế, thua người thì nhường.")
         elif t >= 180 and "gank_3" not in self.announced_phases:
             self.announced_phases.add("gank_3")
             tips.append("Phút 3 rồi, rừng địch sắp dọn xong vòng rừng đầu, giữ lính an toàn và cắm mắt sông.")
+        if self.catching_up:
+            # the chain below marks one phase per step: on attach mark every phase already passed
+            self.announced_phases.update(ph for ph, at in (("early", 90), ("mid", 840), ("late", 1500)) if t >= at)
         if t >= 90 and "early" not in self.announced_phases:
             self.announced_phases.add("early")
             if is_jungle:
@@ -811,6 +1052,11 @@ class Coach:
             self.announced_phases.add("mid")
             if is_jungle:
                 tips.append("Giữa trận: gom team quanh mục tiêu sắp ra, dọn bãi phía đó, không xâm lấn khi chưa thấy rừng địch.")
+            elif is_support:
+                tips.append(
+                    "Giữa trận: hết giáp trụ, hỗ trợ đi cùng rừng cắm mắt quanh mục tiêu, không cắm sâu một mình."
+                    f" Giao tranh tổng: {SUP_FIGHT.get(_sup_class(my_champ), SUP_FIGHT_DEFAULT)}."
+                )
             else:
                 tips.append("Giữa trận: hết giáp trụ rồi, đẩy lính nhanh rồi di chuyển cùng rừng ăn mục tiêu.")
         elif t >= 1500 and "late" not in self.announced_phases:
@@ -870,6 +1116,9 @@ class Coach:
                 else:
                     tips.append("Chết 2 mạng trong 3 phút rồi. Đánh chậm lại, ôm trụ farm.")
                 tips.append("Vừa hồi sinh đừng chạy lại chỗ cũ. Hái rừng hoặc đẩy lane khác, chờ đồng đội.")
+            elif not traded and not is_jungle:
+                # single death: calm the tilt (Beacon detectDeath); jungle gets its death cause instead
+                self._tag(tips, "Bình tĩnh, một mạng chưa quyết định trận. Lúc chờ, xem bản đồ và giờ mục tiêu.", "death")
 
         # 2. Recall gold threshold (stronger call at 2000+ unspent gold)
         # a big gold drop while alive = shopped in base = a back
@@ -880,15 +1129,29 @@ class Coach:
         if not me.get("isDead") and gold >= 2000 and (t - self.last_gold_warn >= 60):
             self.last_gold_warn = t
             tips.append(f"Đang ôm {int(gold)} vàng chưa tiêu. Biến về mua đồ ngay kẻo đánh nhau bị thua đồ.")
-        elif not me.get("isDead") and gold >= 1300 and (t - self.last_gold_warn >= 90):
+        elif not me.get("isDead") and gold >= (SUP_GOLD_WARN if is_support and t < SUP_GOLD_EARLY_UNTIL else 1300) and (t - self.last_gold_warn >= 90):
             self.last_gold_warn = t
             out = t - self.last_back_t
-            if is_jungle and out >= JG_MAX_OUT:
+            if is_support and self.last_back_t == 0.0:
+                tips.append(
+                    f"Về cùng ADC khi đẩy xong lính: {int(gold)} vàng, lần về đầu của hỗ trợ thường {SUP_FIRST_BACK[0]} đến {SUP_FIRST_BACK[1]} vàng."
+                    " Mua mắt kiểm soát."
+                )
+            elif is_support:
+                tips.append(f"Đang có {int(gold)} vàng. Chờ ADC đẩy xong lính rồi về cùng, nhớ mua mắt kiểm soát.")
+            elif is_jungle and out >= JG_MAX_OUT:
                 tips.append(f"Đã ở ngoài {int(out // 60)} phút, đang có {int(gold)} vàng. Dọn nốt bãi gần rồi biến về, ra lại đúng lúc bãi hồi.")
             elif is_jungle:
                 tips.append(f"Đang có {int(gold)} vàng. Dọn nốt bãi gần rồi biến về, ra lại đúng lúc bãi hồi.")
             else:
                 tips.append(f"Đang có {int(gold)} vàng. Tìm góc đẩy lính rồi biến về.")
+
+        # 2b. Low HP for laners/support (jungle has its own no-gank line in 5f)
+        hp_stats = active.get("championStats", {})
+        hp, hp_max = float(hp_stats.get("currentHealth") or 0), float(hp_stats.get("maxHealth") or 0)
+        if not is_jungle and hp_max > 0 and not me.get("isDead") and t >= 90 and hp / hp_max < LOW_HP_BACK and t - self.last_hp_warn >= 90:
+            self.last_hp_warn = t
+            self._tag(tips, f"Máu còn {int(100 * hp / hp_max)}%: lùi lại hoặc biến về, đừng đổi chiêu tiếp.", "low_hp")
 
         # 3. CS/min every 5 minutes (support: measure vision instead, CS is ADC's job)
         bucket = int(t // 300)
@@ -896,9 +1159,12 @@ class Coach:
             self.last_cs_check = bucket
             cs_min = cs / (t / 60.0)
             if is_support:
-                vis_min = ward_score / (t / 60.0)
-                if vis_min < 1.0:
-                    tips.append(f"Tầm nhìn {vis_min:.1f} mỗi phút, còn thấp. Mỗi lần về mua 1 mắt kiểm soát, cắm sông và bụi sâu.")
+                vis_min, vis_tgt = ward_score / (t / 60.0), sup_vis_target(t)
+                if vis_min < vis_tgt:
+                    tips.append(
+                        f"Tầm nhìn {vis_min:.1f} mỗi phút, hỗ trợ nên khoảng {vis_tgt:.1f}."
+                        " Mua mắt kiểm soát mỗi lần về, cắm sông và bụi sâu."
+                    )
             elif is_jungle:
                 pass  # jungle pace uses the JG_CS_TARGETS checkpoints below
             elif cs_min < 6.0:
@@ -992,8 +1258,8 @@ class Coach:
                 target = THREE_CAMP_CS if self.my_pred and self.my_pred["plan"] == "3camp" else FULL_CLEAR_CS
                 if t < 330 and cs < 0.75 * target:
                     tips.append(
-                        f"Vòng rừng đầu chậm: {_mmss(t)} mới {cs} lính, dọn đủ cần khoảng {target}."
-                        " Dùng Trừng Phạt ở bãi thứ hai, kéo quái về một chỗ, đánh thường xen chiêu."
+                        f"Vòng rừng đầu chậm: {_mmss(t)} mới {cs} lính, cần khoảng {target}."
+                        " Kéo quái về một chỗ, đánh thường xen chiêu."
                     )
             due = [(m, tgt) for m, tgt in JG_CS_TARGETS if m * 60 <= t and f"jg_cs:{m}" not in self.announced_phases]
             for m, _ in due:
@@ -1002,8 +1268,8 @@ class Coach:
                 m, tgt = due[-1]
                 if t < (m + 2) * 60 and cs < 0.8 * tgt:
                     tips.append(
-                        f"CS rừng đang {cs / (t / 60.0):.1f} mỗi phút: phút {m} chuẩn khoảng {tgt} lính, mới có {cs}."
-                        " Dọn bãi trên đường đi gank, đừng đứng chờ ở lane."
+                        f"CS rừng đang {cs / (t / 60.0):.1f} mỗi phút: phút {m} chuẩn khoảng {tgt}, mới có {cs}."
+                        " Dọn bãi trên đường đi gank."
                     )
 
             # 5f. Low HP = no gank, clear a small camp and back
@@ -1051,6 +1317,136 @@ class Coach:
                     low.append((
                         f"Giữa hai mục tiêu: {ahead[0][1]} ra lúc {_mmss(ahead[0][0])}. Dọn rừng phía đó, ăn bãi cạnh đường vừa đẩy, có mặt ở hang trước 60 giây.",
                         None, "last_farm_route",
+                    ))
+
+        if is_support:
+            # 5s. SUPPORT: route, vision, roam, ADC protection, engage/peel, items, timers.
+            # Every line is keyed in announced_phases or behind a cooldown attr, so a mid-game
+            # attach (_catch_up) marks the past as said and nothing old is read out.
+            cls = _sup_class(my_champ)
+            alive_me = not me.get("isDead")
+            my_adc = next((p for p in players if p.get("team") == my_team and p.get("position") == "BOTTOM" and p is not me), None)
+            opp_adc = next((p for p in enemies if p.get("position") == "BOTTOM"), None)
+            opp_sup = next((p for p in enemies if p.get("position") == "UTILITY"), None)
+            counts = _item_counts(me)
+
+            # route / plan / matchup, once at 0:30
+            if "sup_route" not in self.announced_phases:
+                self.announced_phases.add("sup_route")
+                n0 = len(tips)
+                tips.append(f"Hỗ trợ {my_champ}, {SUP_PLAN.get(cls, SUP_PLAN_DEFAULT)}.")
+                tips.append(
+                    "Lộ trình hỗ trợ: có mặt ở lane trước lính, cắm mắt bụi sông lúc 1:20."
+                    " Về cùng ADC khi có khoảng 1000 vàng, sau cấp 6 mới roam."
+                )
+                vs = SUP_VS.get(_norm(opp_sup.get("championName", "")).lower()) if opp_sup else None
+                if vs:
+                    tips.append(f"Hỗ trợ địch: {vs}.")
+                divers = [e.get("championName", "") for e in enemies if _norm(e.get("championName", "")).lower() in _ASSASSINS_N]
+                if divers:
+                    tips.append(f"Địch có {', '.join(divers)}: giao tranh đứng gần ADC, giữ khống chế cho lúc họ lao vào.")
+                spells = [SUP_SPELL_CD[k] for k in sorted(_spell_keys(me))]
+                if spells:
+                    tips.append(
+                        "Phép bổ trợ: " + ", ".join(f"{n} hồi khoảng {cd // 60} phút" for n, cd in spells)
+                        + ". Đừng ép giao tranh khi phép chưa hồi."
+                        + (" Kiệt Sức nên giữ cho sát thủ hoặc ADC địch." if any(n == "Kiệt Sức" for n, _ in spells) else "")
+                    )
+                for x in tips[n0:]:
+                    self.kinds.setdefault(x, "tip")
+            if 60 <= t < 150 and "sup_lvl2" not in self.announced_phases:
+                self.announced_phases.add("sup_lvl2")
+                line = "Cấp 2 ở đường dưới đến sau đợt lính đầu và 3 lính cận chiến: lên trước thì trade lợi."
+                if cls in ("engage", "pick"):
+                    line += " Có thể cùng ADC đẩy nhanh rồi vào."
+                else:
+                    line += " Địch lên trước thì lùi lại."
+                tips.append(line)
+            if t >= 150 and "sup_build" not in self.announced_phases:
+                self.announced_phases.add("sup_build")
+                line = f"Đồ gợi ý cho {my_champ}: {sup_build_text(cls)}."
+                if any(_norm(e.get("championName", "")) in _HEALERS_N for e in enemies):
+                    line += f" Địch có hồi máu: cân nhắc {item_name(ANTIHEAL_SUP)}."
+                tips.append(line + " Luôn có 1 mắt kiểm soát.")
+
+            # vision around objectives, 60-90 s before (the 30-50 s generic call is the second countdown)
+            schedule: list[tuple[str, float]] = [(dragon_name, next_dragon)]
+            if t >= BARON_FIRST - 120:
+                schedule.append(("Baron", next_baron))
+            if not grubs_done:
+                schedule.append(("Bọ Hư Không", GRUBS_SPAWN))
+            if not herald_done:
+                schedule.append(("Sứ Giả", HERALD_SPAWN))
+            for name, at in schedule:
+                key = f"sup_obj:{name}:{int(at)}"
+                if SUP_OBJ_WARN[0] <= at - t <= SUP_OBJ_WARN[1] and key not in self.announced_phases:
+                    self.announced_phases.add(key)
+                    tips.append(
+                        f"Còn {int(at - t)} giây ra {name}. Đi cùng rừng cắm mắt quanh hang, dùng {item_name(ORACLE_LENS)} quét mắt địch."
+                    )
+
+            # items: support quest, control wards, trinket swap
+            if counts is not None:
+                cw = counts.get(CONTROL_WARD, 0)
+                if self.sup_cw_prev is not None and cw > self.sup_cw_prev and not self.catching_up:
+                    self.sup_cw_buys += cw - self.sup_cw_prev
+                self.sup_cw_prev = cw
+                if 90 <= t <= 600 and not (counts.keys() & SUP_QUEST_ITEMS) and "sup_noitem" not in self.announced_phases:
+                    self.announced_phases.add("sup_noitem")
+                    tips.append(f"Chưa thấy đồ hỗ trợ {item_name(SUP_ITEM_START)} trong túi: lần về tới nên mua.")
+                if SUP_QUEST_DONE in counts and "sup_quest" not in self.announced_phases:
+                    self.announced_phases.add("sup_quest")
+                    tips.append("Đồ hỗ trợ đã xong nhiệm vụ: lần về tới chọn bản nâng cấp ở cửa hàng.")
+                if self.last_back_t == t and t >= 150 and cw == 0 and t - self.last_sup_cw >= 120:
+                    self.last_sup_cw = t
+                    tips.append(f"Trong túi chưa có {item_name(CONTROL_WARD)}: khi ở nhà mua 1 mắt, cắm ở sông hoặc bụi gần mục tiêu.")
+            if my_level >= SUP_LENS_LEVEL and "sup_lens" not in self.announced_phases:
+                self.announced_phases.add("sup_lens")
+                if counts is None or ORACLE_LENS not in counts:
+                    tips.append(f"Cấp {SUP_LENS_LEVEL} rồi: đổi phụ kiện sang {item_name(ORACLE_LENS)} để quét mắt địch.")
+
+            # ult usage by style (cooldown is long: keep it for the moment that matters)
+            if my_level >= 6 and "ult:6" not in self.announced_phases:
+                self.announced_phases.add("ult:6")
+                tips.append(f"Cấp 6 rồi, nhớ nâng chiêu cuối: {SUP_ULT_TIPS.get(cls, 'giữ cho lúc giao tranh quan trọng')}.")
+
+            # protect ADC: my ADC down / enemy bot duo down, with respawn timers
+            if alive_me and t - self.last_sup_adc >= SUP_ADC_DEAD_GAP:
+                if my_adc and my_adc.get("isDead") and t >= SUP_ROAM_MIN_T:
+                    self.last_sup_adc = t
+                    rs = int(float(my_adc.get("respawnTimer") or 0))
+                    when = f", hồi sinh sau {rs} giây" if rs > 0 else ""
+                    if gold >= SUP_FIRST_BACK[0]:
+                        tips.append(f"ADC {my_adc.get('championName', '')} đang chết{when}: về nhà mua đồ rồi ra cùng ADC.")
+                    else:
+                        tips.append(f"ADC {my_adc.get('championName', '')} đang chết{when}: đừng đứng lane một mình, roam đường giữa hoặc cắm mắt rừng địch.")
+                elif 90 <= t < 1500 and my_adc and not my_adc.get("isDead"):
+                    down = [p for p in (opp_adc, opp_sup) if p and p.get("isDead")]
+                    if len(down) == 2:
+                        self.last_sup_adc = t
+                        tips.append("Cả hai địch đường dưới đang chết: cùng ADC ép trụ ngay, xong có thể cắm mắt sâu hoặc roam.")
+                    elif down:
+                        self.last_sup_adc = t
+                        p = down[0]
+                        rs = int(float(p.get("respawnTimer") or 0))
+                        role = "ADC địch" if p is opp_adc else "Hỗ trợ địch"
+                        when = f", hồi sinh sau {rs} giây" if rs > 0 else ""
+                        tips.append(f"{role} {p.get('championName', '')} đang chết{when}: đường dưới 2 đánh 1, cùng ADC ép lính hoặc trụ.")
+
+            # kill participation after 15:00
+            if t >= 900 and team_kills >= 5 and t - self.last_sup_kp >= SUP_KP_CHECK:
+                self.last_sup_kp = t
+                kp_pct = round(100 * kp / team_kills)
+                if kp_pct < SUP_KP_TARGET:
+                    tips.append(f"Tham gia giao tranh {kp_pct}%, hỗ trợ nên trên {SUP_KP_TARGET}%. Bám rừng hoặc đường giữa, có mặt ở mọi mục tiêu.")
+
+            # low priority: roam window between 6:00 and 14:00 while the lane is stable
+            if alive_me and SUP_ROAM_MIN_T <= t < 840 and my_level >= 6 and my_adc and not my_adc.get("isDead") and t - self.last_sup_roam >= SUP_ROAM_GAP:
+                behind = opp_adc and int(opp_adc.get("scores", {}).get("creepScore", 0)) - int(my_adc.get("scores", {}).get("creepScore", 0)) >= 20
+                if not behind:
+                    low.append((
+                        "Cửa roam: lính vừa vào trụ địch thì ghé đường giữa hoặc cắm mắt rừng địch, quay lại trong 40 giây.",
+                        None, "last_sup_roam",
                     ))
 
         # 5j. Enemy jungler tracker voice: respawn (jungle only), CS stall = likely in a lane (everyone)
@@ -1103,10 +1499,10 @@ class Coach:
                                 "HordeKill": " Tiện đường gank đường trên hoặc đường giữa trước khi về."}.get(ename, "")
                         tips.append(f"Team mình lấy {name}.{nxt}{herald}{near}")
                     elif side == "theirs":
-                        away = {"DragonKill": " Rừng địch đang ở hố Rồng: gank đường trên lúc này an toàn hơn.",
+                        away = {"DragonKill": " Rừng địch ở hố Rồng: gank đường trên lúc này an toàn hơn.",
                                 "HordeKill": " Rừng địch đang ở phía trên: gank đường dưới lúc này an toàn hơn.",
                                 "HeraldKill": " Rừng địch đang ở phía trên: gank đường dưới lúc này an toàn hơn."}.get(ename, "")
-                        tips.append(f"Địch lấy {name}.{nxt} Đổi mục tiêu: ăn bãi hoặc ép trụ phía đối diện, đừng lao vào đánh muộn.{away}")
+                        tips.append(f"Địch lấy {name}.{nxt} Đổi mục tiêu: ép trụ hoặc ăn bãi phía đối diện.{away}")
             if ename == "TurretKilled" and "Turret_T" in str(e.get("TurretKilled", "")) and t >= 480 and "bot_swap" not in self.announced_phases:
                 if "_R_" in str(e.get("TurretKilled", "")) and my_pos == "BOTTOM":
                     self.announced_phases.add("bot_swap")
@@ -1150,15 +1546,35 @@ class Coach:
                     else:
                         tips.append(f"Rừng địch {jg.get('championName', '')} vừa gank {lane_vi}. Cẩn thận 30 giây tới.")
 
+        # 6a. Teamfight result: 3+ champion kills inside FIGHT_WINDOW (Beacon detectTeamfight)
+        for e in events:
+            eid = e.get("EventID")
+            if e.get("EventName") in KILL_EVENTS and eid is not None and eid not in self.kill_log:
+                vp = _player_by_name(e.get("VictimName"), players)
+                self.kill_log[eid] = (float(e.get("EventTime") or t), bool(vp and vp.get("team") != my_team))
+        burst = [won for ets, won in self.kill_log.values() if 0 <= t - ets <= FIGHT_WINDOW]
+        if len(burst) >= FIGHT_MIN_KILLS and t - self.last_teamfight >= FIGHT_WINDOW + 10:
+            self.last_teamfight = t
+            ours = sum(burst)
+            theirs = len(burst) - ours
+            if ours > theirs:
+                line = f"Thắng giao tranh {ours}-{theirs}: ăn mục tiêu gần hoặc đẩy trụ ngay."
+            elif theirs > ours:
+                line = f"Thua giao tranh {ours}-{theirs}: lùi về, đừng cố cứu, giữ lính gần trụ."
+            else:
+                line = f"Giao tranh hòa {ours}-{theirs}: còn máu thì dọn tiếp, hết máu thì về."
+            self._tag(tips, line, "teamfight")
+
         # 6b. Ward score & lane level gap check
-        if t >= 600 and ward_score < (t / 60.0) * 0.4 and (t - self.last_ward_warn >= 240):
+        # (support has its own per-minute vision target in block 3)
+        if not is_support and t >= 600 and ward_score < (t / 60.0) * 0.4 and (t - self.last_ward_warn >= 240):
             self.last_ward_warn = t
             tips.append(f"Điểm tầm nhìn đang thấp ({int(ward_score)}). Nhớ cắm mắt trước khi đẩy cao.")
         lane_opp = next((p for p in players if p.get("team") != my_team and my_pos and p.get("position") == my_pos), None)
         if lane_opp and not is_support and (int(lane_opp.get("level", 1)) - my_level >= 2) and (t - self.last_lvl_warn >= 180):
             self.last_lvl_warn = t
             if is_jungle:
-                tips.append(f"Đang thua 2 cấp so với rừng địch {lane_opp.get('championName', '')}. Đừng xâm lấn hay đánh 1v1, farm bãi nhà và đi theo đường mạnh.")
+                tips.append(f"Đang thua 2 cấp so với rừng địch {lane_opp.get('championName', '')}. Đừng xâm lấn, farm bãi nhà, theo đường mạnh.")
             else:
                 tips.append(f"Đang thua 2 cấp so với {lane_opp.get('championName', 'đối thủ')}. Tránh đánh tay đôi, ôm lính farm.")
 
@@ -1196,6 +1612,20 @@ class Coach:
                 self.last_item_warn = t
                 tips.append(f"{lane_opp.get('championName', 'Địch')} đã {opp_items} món hoàn chỉnh. Không đánh tay đôi khi thua đồ.")
 
+        # 6e. Watched enemy (lane opponent; support: enemy ADC) finishes a big item, named in vi_VN
+        watch = next((p for p in enemies if p.get("position") == "BOTTOM"), None) if is_support else lane_opp
+        if watch is not None and watch.get("items") is not None:
+            big = {int(it.get("itemID") or 0) for it in watch["items"] if float(it.get("price", 0)) >= 2000}
+            if self.opp_items_seen is None or self.catching_up:
+                self.opp_items_seen = big | (self.opp_items_seen or set())
+            else:
+                new = sorted(big - self.opp_items_seen)
+                self.opp_items_seen |= big
+                if new:
+                    name = item_name(new[0])
+                    name = "một món lớn" if name.startswith("món #") else name
+                    self._tag(tips, f"{watch.get('championName', 'Địch')} vừa xong {name}: tránh đổi chiêu lúc này.", "enemy_item")
+
         # 7. Numbers advantage / disadvantage (dead players)
         if t >= 600 and (t - self.last_num_adv_warn >= 75):
             dead_enemies = sum(1 for p in players if p.get("team") != my_team and p.get("isDead"))
@@ -1220,12 +1650,22 @@ class Coach:
                 self.last_fight_ping = t
                 dead_enemies = sum(1 for p in players if p.get("team") != my_team and p.get("isDead"))
                 dead_allies = sum(1 for p in players if p.get("team") == my_team and p.get("isDead"))
-                if dead_enemies > dead_allies:
-                    tips.append("Team đang đánh nhau và đang hơn người. Chạy tới ngay, đừng ăn lính — tới muộn là mất mạng vô ích.")
+                # support: engage when ahead with an engage/pick kit, otherwise peel for the carry
+                sup_cls = _sup_class(my_champ) if is_support else ""
+                if not is_support:
+                    sup_add = ""
+                elif dead_enemies > dead_allies and sup_cls in ("engage", "pick"):
+                    sup_add = " Hỗ trợ có thể mở giao tranh vào mục tiêu mỏng nhất."
                 elif dead_allies > dead_enemies:
-                    tips.append("Team đang đánh nhau và đang thua người. Đừng lao vào; đẩy lính hoặc ép trụ đường đối diện.")
+                    sup_add = " Hỗ trợ ưu tiên bảo vệ ADC rút lui."
                 else:
-                    tips.append("Team đang đánh nhau. Ở gần thì vào cùng ngay, xa hơn 3 giây chạy thì đẩy lính đường khác, đừng chạy nửa đường.")
+                    sup_add = " Hỗ trợ đứng gần ADC, giữ khống chế."
+                if dead_enemies > dead_allies:
+                    tips.append("Team đang đánh nhau và đang hơn người. Chạy tới ngay, đừng ăn lính." + sup_add)
+                elif dead_allies > dead_enemies:
+                    tips.append("Team đang đánh nhau và đang thua người. Đừng lao vào, ép trụ đường đối diện." + sup_add)
+                else:
+                    tips.append("Team đang đánh nhau. Ở gần thì vào cùng ngay, xa thì đẩy lính đường khác." + sup_add)
 
         # 8. Situational self-check question (every 6 min, picks by game state)
         if t >= 600 and (t - self.last_macro_q >= 360):
@@ -1239,16 +1679,16 @@ class Coach:
                 elif gold >= 1300:
                     q = f"Đang có {int(gold)} vàng. Dọn nốt bãi gần rồi biến về, ra lại đúng lúc bãi hồi."
                 else:
-                    q = "Mục tiêu tiếp theo là gì? Dọn bãi phía mục tiêu sắp ra, kéo đường gần đẩy lính trước."
+                    q = "Dọn bãi phía mục tiêu sắp ra, kéo đường gần đẩy lính trước."
             elif is_support:
-                if ward_score < (t / 60.0) * 1.0:
-                    q = "Mắt đang ở đâu? Support phải giữ tầm nhìn sông và bụi sâu: mỗi lần về mua 1 mắt kiểm soát, cắm trước mục tiêu 45 giây."
+                if ward_score < (t / 60.0) * sup_vis_target(t):
+                    q = "Mua 1 mắt kiểm soát mỗi lần về, cắm sông và bụi sâu trước mục tiêu 45 giây."
                 elif any(p.get("team") != my_team and p.get("isDead") for p in players):
                     q = "Địch đang chết. Đi cùng ADC ép trụ hoặc cắm mắt sâu vào rừng địch, đừng về lane farm."
                 else:
-                    q = "ADC có đang an toàn không? Nếu ADC đẩy cao, đứng trước mặt giữ tầm nhìn; nếu lane an toàn, roam cùng rừng cắm mắt."
+                    q = "ADC đẩy cao thì đứng trước giữ tầm nhìn; lane an toàn thì roam cùng rừng cắm mắt."
             elif cs < opp_cs - 15:
-                q = "Lính đang đẩy về phía nào? Nếu về phía mình: giữ gần trụ, chỉ last hit, gọi rừng. Nếu về phía địch: đẩy nhanh rồi về."
+                q = "Lính về phía mình thì giữ gần trụ, chỉ last hit; về phía địch thì đẩy nhanh rồi về."
             elif gold >= 1300:
                 q = f"Đang có {int(gold)} vàng. Đẩy lính vào trụ địch rồi biến về mua món, đừng ôm vàng đi giao tranh."
             elif lane_opp and int(lane_opp.get("level", 1)) > my_level:
@@ -1258,7 +1698,7 @@ class Coach:
             elif any(p.get("team") != my_team and p.get("isDead") for p in players):
                 q = "Địch đang chết. Dùng 20 đến 30 giây đó ép trụ hoặc ăn mục tiêu, đừng về farm."
             else:
-                q = "Mục tiêu tiếp theo là gì? Rồng sắp ra thì đẩy lính rồi cắm mắt sông trước 45 giây."
+                q = "Rồng sắp ra thì đẩy lính rồi cắm mắt sông trước 45 giây."
             tips.append(q)
 
         # 9. Periodic macro posture (every 4 minutes after 12m)
@@ -1279,7 +1719,45 @@ class Coach:
                 k = int(p.get("scores", {}).get("kills", 0))
                 if k >= 4 and champ not in self.warned_fed:
                     self.warned_fed.add(champ)
-                    tips.append(f"{champ} đã có {k} mạng. Giữ vị trí cẩn thận.")
+                    peel = " Hỗ trợ nên đứng gần ADC." if is_support and _norm(champ).lower() in _ASSASSINS_N else ""
+                    tips.append(f"{champ} đã có {k} mạng. Giữ vị trí cẩn thận.{peel}")
+
+        # 9b. Level milestones 2/3/6/9/11/16 (Beacon detectLevelSpike). Jungle/support say 3 and 6 themselves.
+        laner = not is_jungle and not is_support
+        opp_lvl = int(lane_opp.get("level", 1)) if lane_opp else 99
+        for lvl in (2, 3, 6, 9, 11, 16):
+            key = "ult:6" if lvl == 6 else f"lvl:{lvl}"
+            if my_level < lvl or key in self.announced_phases:
+                continue
+            if lvl == 6 and not laner:
+                continue  # jungle/support blocks above own "ult:6"
+            self.announced_phases.add(key)
+            line = None
+            if lvl == 2 and not is_jungle and opp_lvl < 2 and t < 240:
+                line = "Cấp 2 trước đối thủ: vào đổi chiêu ngay."
+            elif lvl == 3 and laner and t < 300:
+                line = "Cấp 3: rừng địch sắp gank, giữ lính gần trụ, nhìn bản đồ."
+            elif lvl == 6:
+                foe = lane_opp.get("championName", "đối thủ") if lane_opp else "đối thủ"
+                line = f"Cấp 6 rồi, nhớ nâng chiêu cuối, tìm cửa hạ {foe}."
+            elif lvl == 9 and t < 1500:
+                line = "Cấp 9: chiêu chính đã tối đa, giao tranh mạnh hơn hẳn."
+            elif lvl in (11, 16):
+                line = f"Cấp {lvl} rồi, nhớ nâng chiêu cuối."
+            if line:
+                self._tag(tips, line, "level")
+
+        # 9c. KDA-adaptive posture (Beacon detectKdaAdaptive): 0/3+ play safe, 3/0+ press the lead
+        my_k = int(scores.get("kills", 0))
+        for n in (3, 5):
+            if my_k == 0 and deaths >= n and f"kda_bad:{n}" not in self.announced_phases:
+                self.announced_phases.add(f"kda_bad:{n}")
+                if n == 5 or deaths < 5:
+                    self._tag(tips, f"Đang 0/{deaths}: chơi an toàn, farm gần trụ, đi cùng đồng đội.", "kda")
+            if deaths == 0 and my_k >= n and f"kda_good:{n}" not in self.announced_phases:
+                self.announced_phases.add(f"kda_good:{n}")
+                if n == 5 or my_k < 5:
+                    self._tag(tips, f"Đang {my_k}/0: lấn lên ép đối thủ, cùng rừng lấy Rồng hoặc trụ.", "kda")
 
         # 10. Low-priority reminders (each its own cooldown), after jungle tracker/farm lines
         alive = not me.get("isDead")
@@ -1303,15 +1781,14 @@ class Coach:
             self.own_cs_rise = (cs, t)
         elif not is_support and 120 <= t <= 1500 and t - self.own_cs_rise[1] >= OWN_STALL and t - self.last_own_stall >= 150:
             low.append((f"Đã {int(t - self.own_cs_rise[1])} giây không thêm lính hay quái: đang đứng không farm, quay lại dọn bãi hoặc đẩy lính.", None, "last_own_stall"))
-        for lvl in (6, 11, 16):
-            if my_level >= lvl and f"ult:{lvl}" not in self.announced_phases:
-                low.append((f"Cấp {lvl} rồi, nhớ nâng chiêu cuối.", f"ult:{lvl}", None))
         if self.ward_rise is None or ward_score > self.ward_rise[0]:
             self.ward_rise = (ward_score, t)
         elif alive and t >= 120 and t - self.ward_rise[1] >= 150 and t - self.last_trinket >= 180:
             low.append(("Điểm tầm nhìn đứng yên hơn 2 phút: dùng phụ kiện mắt hoặc mua thêm mắt.", None, "last_trinket"))
         if alive and t >= 120 and t - self.last_minimap >= 90 and t - self.last_any_tip >= 30:
             low.append(("Nhìn bản đồ nhỏ một lượt.", None, "last_minimap"))
+        if alive and t >= 480 and t - self.last_tab_check >= TAB_CHECK_GAP:
+            low.append(("Bấm Tab xem đồ và cấp của địch một lượt.", None, "last_tab_check"))
 
         # one low line at most, only in a quiet step; catch-up marks them all as said
         if low:
@@ -1485,8 +1962,10 @@ class Coach:
             focus = f"Tham gia giao tranh {kp_pct}%, thấp với vị trí rừng. Gank đường đang thắng và có mặt ở mọi mục tiêu."
         elif is_jungle:
             focus = "Nền tảng ổn. Theo dõi rừng địch và đổi mục tiêu ngay khi địch lộ ở phía bên kia."
-        elif is_support and vis_min < 1.0:
-            focus = f"Tầm nhìn {vis_min:.1f}/phút còn thấp. Mỗi lần về mua 1 mắt kiểm soát, cắm sông và rừng địch."
+        elif is_support and vis_min < sup_vis_target(last["t"]):
+            focus = f"Tầm nhìn {vis_min:.1f}/phút còn thấp (chuẩn {sup_vis_target(last['t']):.1f}). Mỗi lần về mua 1 mắt kiểm soát, cắm sông và rừng địch."
+        elif is_support and tk >= 5 and kp_pct < SUP_KP_TARGET:
+            focus = f"Tham gia giao tranh {kp_pct}%, hỗ trợ nên trên {SUP_KP_TARGET}%. Sau khi lane ổn, đi cùng rừng cắm mắt và có mặt ở mọi mục tiêu."
         elif is_support:
             focus = "Nền tảng ổn. Roam cùng rừng sau khi đẩy lính, giữ mắt trước mục tiêu 45 giây."
         elif cs_min < 6.0:
@@ -1518,6 +1997,11 @@ class Coach:
         ]
         if worst is not None and not is_support:
             lines.append(f"CS tệ nhất: phút {worst[1]:.0f}-{worst[2]:.0f} ({worst[0]:.1f} lính/phút)")
+        if is_support:
+            lines.append(
+                f"Hỗ trợ: tầm nhìn/phút {vis_min:.1f} (chuẩn {sup_vis_target(last['t']):.1f}) | Tham gia giao tranh: {kp_pct}% (chuẩn {SUP_KP_TARGET}%+)"
+                f" | Mắt kiểm soát đã mua: {self.sup_cw_buys}"
+            )
         if is_jungle:
             objs = [
                 f"{vi} {mine.get(k, 0)}-{theirs.get(k, 0)}"
@@ -1572,7 +2056,7 @@ def run_self_test() -> None:
         ],
         "events": {"Events": []},
     }
-    tips = c.step(base)
+    tips = c.detect(base)
     assert any("Đánh Ahri" in x for x in tips), tips
     assert any("Gặp Zed" in x for x in tips), tips
     assert any("1350 vàng" in x for x in tips), tips
@@ -1583,21 +2067,21 @@ def run_self_test() -> None:
 
     base["gameData"]["gameTime"] = 305.0
     base["allPlayers"][0]["scores"]["deaths"] = 1
-    tips_cs = c.step(base)
+    tips_cs = c.detect(base)
     assert any("CS đang" in x for x in tips_cs), tips_cs
     base["gameData"]["gameTime"] = 360.0
     base["allPlayers"][0]["scores"]["deaths"] = 2
-    tips2 = c.step(base)
+    tips2 = c.detect(base)
     assert any("Chết 2 mạng" in x for x in tips2), tips2
     assert any("Vừa hồi sinh đừng chạy lại chỗ cũ" in x for x in tips2), tips2
     base["gameData"]["gameTime"] = 610.0
     base["allPlayers"][1]["isDead"] = True
     base["allPlayers"].append({"riotId": "Enemy2#VN2", "team": "CHAOS", "championName": "Lux", "isDead": True, "scores": {"kills": 0, "deaths": 1, "assists": 0, "creepScore": 10}})
-    tips3 = c.step(base)
+    tips3 = c.detect(base)
     assert any("Địch đang chết 2 người" in x for x in tips3), tips3
     assert any("Đẩy lính vào trụ địch rồi biến về" in x for x in tips3), tips3
     base["gameData"]["gameTime"] = 905.0
-    tips_habit = c.step(base)
+    tips_habit = c.detect(base)
     assert any("Cảnh báo thói quen cũ:" in x for x in tips_habit), tips_habit
 
     deny = {
@@ -1611,12 +2095,12 @@ def run_self_test() -> None:
     }
     c3 = _live_coach(set())
     deny["allPlayers"][1]["items"] = [{"price": 2600}, {"price": 3000}]
-    tips_deny0 = c3.step(deny)
+    tips_deny0 = c3.detect(deny)
     assert any("2 món" in x for x in tips_deny0), tips_deny0
     deny["gameData"]["gameTime"] = 730.0
     deny["allPlayers"][0]["scores"]["creepScore"] = 48
     deny["allPlayers"][1]["scores"]["creepScore"] = 95
-    tips_deny = c3.step(deny)
+    tips_deny = c3.detect(deny)
     assert any("phá farm liên tục" in x for x in tips_deny), tips_deny
 
     gank = {
@@ -1629,12 +2113,12 @@ def run_self_test() -> None:
         ],
         "events": {"Events": [{"EventID": 99, "EventName": "Kill", "EventTime": 399.0, "KillerName": "Enemy#VN2", "VictimName": "Ally#VN2", "Assisters": ["Jg#VN2"]}]},
     }
-    tips_gank = _live_coach(set()).step(gank)
+    tips_gank = _live_coach(set()).detect(gank)
     assert any("Rừng địch LeeSin" in x and "đường trên" in x for x in tips_gank), tips_gank
 
     deny["gameData"]["gameTime"] = 780.0
     deny["allPlayers"][0]["scores"]["deaths"] = 3
-    c3.step(deny)
+    c3.detect(deny)
     summ3 = c3.summarize()
     assert "Chết ở phút:" in summ3, summ3
     assert "lính/phút" in summ3, summ3
@@ -1649,7 +2133,7 @@ def run_self_test() -> None:
         ],
         "events": {"Events": [{"EventID": 1, "EventName": "Kill", "EventTime": 790.0, "KillerName": "Me#VN2", "VictimName": "Opp#VN2", "Assisters": []}]},
     }
-    tips_over = _live_coach(set()).step(over)
+    tips_over = _live_coach(set()).detect(over)
     assert any("ăn mạng xong lại chết" in x for x in tips_over), tips_over
 
     tf = {
@@ -1666,14 +2150,14 @@ def run_self_test() -> None:
         "events": {"Events": [{"EventID": 7, "EventName": "Kill", "EventTime": 896.0, "KillerName": "Ally#VN2", "VictimName": "E1#VN2", "Assisters": []}]},
     }
     c5 = _live_coach(set())
-    tips_tf = c5.step(tf)
+    tips_tf = c5.detect(tf)
     assert any("Team đang đánh nhau và đang hơn người" in x for x in tips_tf), tips_tf
     c5.last_fight_ping = -999.0
     tf["gameData"]["gameTime"] = 1000.0
     tf["events"]["Events"] = [{"EventID": 8, "EventName": "Kill", "EventTime": 996.0, "KillerName": "Me#VN2", "VictimName": "E3#VN2", "Assisters": []}]
     for p in tf["allPlayers"]:
         p["isDead"] = False
-    assert any("đang đánh nhau. Ở gần thì vào cùng" in x for x in c5.step(tf)), "teamfight even call miss"
+    assert any("đang đánh nhau. Ở gần thì vào cùng" in x for x in c5.detect(tf)), "teamfight even call miss"
 
     sup = {
         "gameData": {"gameTime": 600.0},
@@ -1687,7 +2171,7 @@ def run_self_test() -> None:
         "events": {"Events": []},
     }
     c4 = _live_coach(set())
-    tips_sup = c4.step(sup)
+    tips_sup = c4.detect(sup)
     assert not any("CS đang" in x for x in tips_sup), tips_sup
     assert not any("thua 2 cấp" in x for x in tips_sup), tips_sup
     assert any("Tầm nhìn" in x and "mỗi phút" in x for x in tips_sup), tips_sup
@@ -1720,7 +2204,7 @@ def run_self_test() -> None:
         "events": {"Events": []},
     }
     c6 = _live_coach(set())
-    tj = c6.step(jg)
+    tj = c6.detect(jg)
     assert any("Rừng Graves" in x for x in tj), tj
     assert any("Trừng Phạt:" in x for x in tj), tj
     assert any("Cấp 3 rồi" in x for x in tj), tj
@@ -1728,7 +2212,7 @@ def run_self_test() -> None:
     assert not any("tập trung last hit" in x for x in tj), tj
     assert not any("rừng địch sắp dọn xong" in x for x in tj), tj
     jg["gameData"]["gameTime"] = 215.0
-    tj = c6.step(jg)
+    tj = c6.detect(jg)
     assert any("Cua sông ra lúc 3:30" in x for x in tj), tj
     assert any("Ưu tiên gank đường trên" in x and "Garen" in x for x in tj), tj
     assert any("giây ra Rồng" in x and "giữ Trừng Phạt" in x for x in tj), tj
@@ -1740,7 +2224,7 @@ def run_self_test() -> None:
     jg["allPlayers"][0]["scores"].update({"kills": 1, "creepScore": 15})
     jg["allPlayers"][1]["scores"]["kills"] = 3
     jg["events"]["Events"] = [{"EventID": 1, "EventName": "ChampionKill", "EventTime": 398.0, "KillerName": "Me", "VictimName": "EJg", "Assisters": []}]
-    tj = c6.step(jg)
+    tj = c6.detect(jg)
     assert any("Rừng địch Lee Sin vừa chết" in x and "12 giây" in x and "Ăn Rồng ngay" in x for x in tj), tj
     assert any("Dọn nốt bãi gần rồi biến về" in x for x in tj), tj
     assert any("CS rừng đang" in x for x in tj), tj
@@ -1756,7 +2240,7 @@ def run_self_test() -> None:
         {"EventID": 5, "EventName": "HordeKill", "EventTime": 504.0, "KillerName": "EJg"},
         {"EventID": 6, "EventName": "ChampionKill", "EventTime": 515.0, "KillerName": "EAdc", "VictimName": "Adc", "Assisters": ["EJg"]},
     ]
-    tj = c6.step(jg)
+    tj = c6.detect(jg)
     assert any("Team mình lấy Rồng" in x and "12:10" in x for x in tj), tj
     assert sum("Địch lấy Bọ Hư Không" in x for x in tj) == 1, tj
     assert any("Rừng địch Lee Sin vừa gank đường dưới" in x and "phía trên" in x for x in tj), tj
@@ -1772,11 +2256,11 @@ def run_self_test() -> None:
         for i, at in enumerate((300.0, 700.0, 1100.0))
     ]
     jg["gameData"]["gameTime"] = 1325.0
-    tj = c7.step(jg)
+    tj = c7.detect(jg)
     assert any("Rồng linh hồn của địch" in x for x in tj), tj
     jg["events"]["Events"].append({"EventID": 20, "EventName": "DragonKill", "EventTime": 1400.0, "KillerName": "EJg", "DragonType": "Fire"})
     jg["gameData"]["gameTime"] = 1690.0
-    tj = c7.step(jg)
+    tj = c7.detect(jg)
     assert any("Còn 70 giây ra Rồng Ngàn Tuổi" in x and "cả team" in x for x in tj), tj
 
     # Attach mid-game: many old events must stay silent, state still updated
@@ -1802,7 +2286,7 @@ def run_self_test() -> None:
         {"EventID": 12, "EventName": "ChampionKill", "EventTime": 838.0, "KillerName": "ETop", "VictimName": "Me", "Assisters": []},
     ]
     c8 = Coach(habits={"mid_death_cluster", "low_kp"})
-    t_att = c8.step(mid)
+    t_att = c8.detect(mid)
     assert t_att == ["Đã kết nối, trận đang ở phút 14. Sứ Giả ra lúc 15:00."], t_att
     assert c8.obj_taken["mine"] == {"HordeKill": 3, "DragonKill": 1}, c8.obj_taken
     assert c8.obj_taken["theirs"] == {"DragonKill": 1}, c8.obj_taken
@@ -1813,27 +2297,29 @@ def run_self_test() -> None:
     past = ("Địch lấy", "Team mình lấy", "vừa gank", "vừa chết", "Chết 2 mạng", "Khái niệm macro", "Mở màn",
             "Đầu trận", "Cấp 3", "Cua sông", "Trừng Phạt:", "đã có 6 mạng", "thói quen cũ", "vàng")
     mid["gameData"]["gameTime"] = 850.0
-    t_after = c8.step(mid)
+    t_after = c8.detect(mid)
     assert not any(k in x for x in t_after for k in past), t_after
     # something new after attach is spoken
     mid["gameData"]["gameTime"] = 860.0
     mid["allPlayers"][7].update({"isDead": True, "respawnTimer": 20.0})
     mid["events"]["Events"].append({"EventID": 13, "EventName": "ChampionKill", "EventTime": 856.0, "KillerName": "Mid", "VictimName": "EJg", "Assisters": ["Me"]})
-    t_new = c8.step(mid)
+    t_new = c8.detect(mid)
     assert any("Rừng địch Lee Sin vừa chết" in x for x in t_new), t_new
     mid["events"]["Events"].append({"EventID": 14, "EventName": "ChampionKill", "EventTime": 862.0, "KillerName": "EMid", "VictimName": "Me", "Assisters": []})
     mid["allPlayers"][0]["scores"]["deaths"] = 4
     mid["gameData"]["gameTime"] = 865.0
-    c8.step(mid)
+    c8.detect(mid)
     assert c8.death_times == [865.0], c8.death_times
     # early first poll (< CATCHUP_MIN_T) keeps normal opening flow
     early = json.loads(json.dumps(jg))
     early["gameData"]["gameTime"] = 40.0
     early["events"]["Events"] = []
-    assert any("Mở màn" in x for x in Coach(habits=set()).step(early))
+    assert any("Mở màn" in x for x in Coach(habits=set()).detect(early))
     assert c8.ejg.confirmed == (856.0, "đường giữa", "mid"), c8.ejg.confirmed  # victim jungler -> killer's lane
 
     run_jungle_extension_tests()
+    run_support_tests()
+    run_selector_tests()
     assert "Ván sau tập trung:" in c.summarize()
     print("SELF-TEST PASSED")
 
@@ -1861,7 +2347,7 @@ def run_jungle_extension_tests() -> None:
     ME, TOP, MID, _ADC, _SUP, ETOP, _EMID, _EADC, ESUP, EJG = range(10)
 
     def say(c: Coach, g: dict) -> list[str]:
-        return c.step(g)
+        return c.detect(g)
 
     def has(tips: list[str], *parts: str) -> bool:
         return any(all(p in x for p in parts) for x in tips)
@@ -2018,9 +2504,9 @@ def run_jungle_extension_tests() -> None:
         cm = Coach(habits=set())
         g = _jg_game(40.0)
         g["gameData"].update(gd)
-        assert cm.step(g) == [], gd
+        assert cm.detect(g) == [], gd
         g["gameData"]["gameTime"] = 400.0
-        assert cm.step(g) == [], gd
+        assert cm.detect(g) == [], gd
         assert not mode_supported(g)
 
     # enemy_jungler.txt is written with the answer
@@ -2034,6 +2520,234 @@ def run_jungle_extension_tests() -> None:
         assert "Rừng địch Lee Sin" in txt and "API không có vị trí thật" in txt, txt
     finally:
         LOG_DIR, _WRITE_STATUS = old_dir, False
+
+
+def _sup_game(t: float, gold: float = 0.0, me_lvl: int = 6, me_champ: str = "Leona", items: list[int] | None = None, ward: float = 0.0) -> dict:
+    def pl(rid: str, team: str, champ: str, pos: str, lvl: int, cs: int) -> dict:
+        return {"riotId": f"{rid}#VN2", "team": team, "championName": champ, "position": pos, "level": lvl, "isDead": False,
+                "scores": {"kills": 0, "deaths": 0, "assists": 0, "creepScore": cs}}
+    me = pl("Me", "ORDER", me_champ, "UTILITY", me_lvl, 5)
+    me["scores"]["wardScore"] = ward
+    me["summonerSpells"] = {
+        "summonerSpellOne": {"displayName": "Tốc Biến", "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"},
+        "summonerSpellTwo": {"displayName": "Kiệt Sức", "rawDisplayName": "GeneratedTip_SummonerSpell_SummonerExhaust_DisplayName"},
+    }
+    if items is not None:
+        me["items"] = [{"itemID": i, "count": 1, "price": 0} for i in items]
+    return {
+        "gameData": {"gameTime": t, "gameMode": "CLASSIC", "mapNumber": 11},
+        "activePlayer": {"riotId": "Me#VN2", "currentGold": gold},
+        "allPlayers": [
+            me,
+            pl("Top", "ORDER", "Garen", "TOP", 6, 40), pl("Mid", "ORDER", "Ahri", "MIDDLE", 6, 40),
+            pl("Adc", "ORDER", "Jinx", "BOTTOM", 6, 40), pl("Jg", "ORDER", "Graves", "JUNGLE", 6, 30),
+            pl("ETop", "CHAOS", "Darius", "TOP", 6, 40), pl("EMid", "CHAOS", "Zed", "MIDDLE", 6, 40),
+            pl("EAdc", "CHAOS", "Caitlyn", "BOTTOM", 6, 40), pl("ESup", "CHAOS", "Thresh", "UTILITY", 5, 5),
+            pl("EJg", "CHAOS", "Lee Sin", "JUNGLE", 6, 30),
+        ],
+        "events": {"Events": []},
+    }
+
+
+def run_support_tests() -> None:
+    ME, TOP, _MID, ADC, _JG, _ETOP, EMID, EADC, ESUP, _EJG = range(10)
+
+    def has(tips: list[str], *parts: str) -> bool:
+        return any(all(p in x for p in parts) for x in tips)
+
+    # route, plan by style, matchup, assassin peel, summoner cooldowns, level 2, build, objective vision, ult
+    c = _live_coach(set())
+    tips = c.detect(_sup_game(40.0, me_lvl=1))
+    assert has(tips, "Hỗ trợ Leona, kiểu mở giao tranh"), tips
+    assert has(tips, "Lộ trình hỗ trợ", "1:20"), tips
+    assert has(tips, "Hỗ trợ địch: Thresh móc"), tips
+    assert has(tips, "Địch có Zed", "đứng gần ADC"), tips
+    assert has(tips, "Kiệt Sức hồi khoảng 4 phút", "Kiệt Sức nên giữ"), tips
+    assert not has(tips, "Tốc Biến hồi"), tips
+    tips = c.detect(_sup_game(80.0))
+    assert has(tips, "Cấp 2 ở đường dưới", "cùng ADC đẩy nhanh"), tips
+    assert has(tips, "Cấp 6 rồi, nhớ nâng chiêu cuối", "mở giao tranh khi ADC đã sẵn sàng"), tips
+    tips = c.detect(_sup_game(160.0))
+    assert has(tips, "Đồ gợi ý cho Leona", item_name(LOCKET)), tips
+    tips = c.detect(_sup_game(225.0))
+    assert has(tips, "Còn 75 giây ra Rồng", "cắm mắt quanh hang", item_name(ORACLE_LENS)), tips
+    assert _tip_meta(next(x for x in tips if "Còn 75 giây ra Rồng" in x))[0] == "high"
+    assert not has(c.detect(_sup_game(230.0)), "Lộ trình hỗ trợ"), "route repeated"
+
+    # first back below the other roles' 1300 threshold
+    tips = _live_coach(set()).detect(_sup_game(400.0, gold=1050.0))
+    assert has(tips, "lần về đầu của hỗ trợ", "mắt kiểm soát"), tips
+    assert not has(tips, "Tìm góc đẩy lính"), tips
+
+    # protect ADC: my ADC down (back or roam by gold), enemy bot duo down (2v1 window)
+    g = _sup_game(400.0, gold=600.0)
+    g["allPlayers"][ADC].update({"isDead": True, "respawnTimer": 15.0})
+    assert has(_live_coach(set()).detect(g), "ADC Jinx đang chết, hồi sinh sau 15 giây", "về nhà"), "adc down back miss"
+    g["activePlayer"]["currentGold"] = 100.0
+    assert has(_live_coach(set()).detect(g), "ADC Jinx đang chết", "roam đường giữa"), "adc down roam miss"
+    g = _sup_game(400.0)
+    g["allPlayers"][EADC].update({"isDead": True, "respawnTimer": 10.0})
+    assert has(_live_coach(set()).detect(g), "ADC địch Caitlyn đang chết, hồi sinh sau 10 giây", "2 đánh 1"), "enemy adc down miss"
+    g["allPlayers"][ESUP]["isDead"] = True
+    assert has(_live_coach(set()).detect(g), "Cả hai địch đường dưới đang chết"), "bot duo down miss"
+
+    # items: missing support item, quest done, lens swap, back without a control ward, ward count
+    assert has(_live_coach(set()).detect(_sup_game(200.0, items=[1001])), f"Chưa thấy đồ hỗ trợ {item_name(SUP_ITEM_START)}"), "no support item miss"
+    tips = _live_coach(set()).detect(_sup_game(700.0, me_lvl=9, items=[3867, STEALTH_WARD]))
+    assert has(tips, item_name(ORACLE_LENS)) and has(tips, "xong nhiệm vụ"), tips
+    assert not has(tips, "Chưa thấy đồ hỗ trợ"), tips
+    assert not has(_live_coach(set()).detect(_sup_game(700.0, me_lvl=9, items=[3869, ORACLE_LENS])), f"{item_name(ORACLE_LENS)} để quét"), "lens already owned"
+    cb = _live_coach(set())
+    cb.detect(_sup_game(500.0, gold=900.0, items=[3866]))
+    assert has(cb.detect(_sup_game(505.0, gold=100.0, items=[3866])), f"chưa có {item_name(CONTROL_WARD)}"), "control ward miss"
+    cb.detect(_sup_game(510.0, gold=25.0, items=[3866, CONTROL_WARD]))
+    assert cb.sup_cw_buys == 1, cb.sup_cw_buys
+    summ = cb.summarize()
+    assert "Hỗ trợ: tầm nhìn/phút" in summ and "Mắt kiểm soát đã mua: 1" in summ and "CS/phút" not in summ, summ
+
+    # engage vs peel in fights, fed assassin peel, kill participation, mid-game role shift
+    g = _sup_game(900.0)
+    g["allPlayers"][EMID].update({"isDead": True})
+    g["allPlayers"][EMID]["scores"]["kills"] = 4
+    g["allPlayers"][TOP]["scores"]["kills"] = 6
+    g["allPlayers"][ME]["scores"]["assists"] = 1
+    g["events"]["Events"] = [{"EventID": 1, "EventName": "ChampionKill", "EventTime": 896.0, "KillerName": "Adc#VN2", "VictimName": "EMid#VN2", "Assisters": []}]
+    ck = _live_coach(set())
+    tips = ck.detect(g)
+    assert has(tips, "Team đang đánh nhau và đang hơn người", "Hỗ trợ có thể mở giao tranh"), tips
+    assert has(tips, "Zed đã có 4 mạng", "Hỗ trợ nên đứng gần ADC"), tips
+    assert has(tips, "Tham gia giao tranh 17%", "trên 60%"), tips
+    g["gameData"]["gameTime"] = 905.0
+    assert has(ck.detect(g), "Giữa trận: hết giáp trụ, hỗ trợ", "Giao tranh tổng"), "support mid phase miss"
+    assert "Tham gia giao tranh: 17%" in ck.summarize(), ck.summarize()
+    g = _sup_game(900.0, me_champ="Lulu")
+    g["events"]["Events"] = [{"EventID": 1, "EventName": "ChampionKill", "EventTime": 896.0, "KillerName": "Adc#VN2", "VictimName": "EMid#VN2", "Assisters": []}]
+    assert has(_live_coach(set()).detect(g), "Team đang đánh nhau.", "Hỗ trợ đứng gần ADC"), "peel call miss"
+
+    # roam window is a low-priority line said alone in a quiet step
+    cr = _live_coach(set())
+    said = [cr.detect(_sup_game(240.0 + 10 * i, ward=(240.0 + 10 * i) / 60.0)) for i in range(20)]  # 190 s < SUP_ROAM_GAP
+    roam = [s for s in said if any("Cửa roam" in x for x in s)]
+    assert len(roam) == 1 and len(roam[0]) == 1, said
+
+    # attach mid-game: nothing from the past is read out, new events still are
+    mid = _sup_game(845.0, gold=1500.0, me_lvl=9, items=[3867, STEALTH_WARD])
+    mid["allPlayers"][ME]["scores"].update({"deaths": 2, "assists": 3})
+    mid["allPlayers"][ADC].update({"isDead": True, "respawnTimer": 20.0})
+    mid["allPlayers"][EADC].update({"isDead": True, "respawnTimer": 18.0})
+    mid["events"]["Events"] = [
+        {"EventID": 0, "EventName": "GameStart", "EventTime": 0.0},
+        {"EventID": 1, "EventName": "ChampionKill", "EventTime": 200.0, "KillerName": "EAdc", "VictimName": "Me", "Assisters": ["ESup"]},
+        {"EventID": 2, "EventName": "ChampionKill", "EventTime": 320.0, "KillerName": "EAdc", "VictimName": "Me", "Assisters": []},
+        {"EventID": 3, "EventName": "DragonKill", "EventTime": 400.0, "KillerName": "EJg", "DragonType": "Fire"},
+        {"EventID": 4, "EventName": "ChampionKill", "EventTime": 800.0, "KillerName": "EAdc", "VictimName": "Adc", "Assisters": []},
+    ]
+    ca = Coach(habits=set())
+    t_att = ca.detect(mid)
+    assert len(t_att) == 1 and t_att[0].startswith("Đã kết nối, trận đang ở phút 14."), t_att
+    assert ca.death_times == [] and ca.prev_deaths == 2 and ca.sup_cw_buys == 0, (ca.death_times, ca.sup_cw_buys)
+    past = ("Lộ trình hỗ trợ", "Hỗ trợ Leona", "Hỗ trợ địch", "Địch có Zed", "Phép bổ trợ", "Cấp 2 ở đường dưới", "Đồ gợi ý",
+            item_name(ORACLE_LENS), "xong nhiệm vụ", "Cấp 6 rồi", "đang chết", "Giữa trận", "Đầu trận", "Khái niệm macro", "Mở màn",
+            "vàng", "Chết 2 mạng", "Địch lấy", "mắt kiểm soát", item_name(CONTROL_WARD))
+    mid["gameData"]["gameTime"] = 850.0
+    t_after = ca.detect(mid)
+    assert not any(k in x for x in t_after for k in past), t_after
+    mid["gameData"]["gameTime"] = 860.0
+    mid["allPlayers"][ESUP]["isDead"] = True
+    mid["events"]["Events"].append({"EventID": 5, "EventName": "ChampionKill", "EventTime": 858.0, "KillerName": "Me#VN2", "VictimName": "ESup#VN2", "Assisters": []})
+    assert has(ca.detect(mid), "Team đang đánh nhau", "Hỗ trợ"), "new fight after attach miss"
+
+
+def _lane_game(t: float, me_pos: str = "MIDDLE", me_lvl: int = 6, opp_lvl: int = 6, k: int = 0, d: int = 0) -> dict:
+    def pl(rid: str, team: str, champ: str, pos: str, lvl: int) -> dict:
+        return {"riotId": f"{rid}#VN2", "team": team, "championName": champ, "position": pos, "level": lvl, "isDead": False,
+                "scores": {"kills": 0, "deaths": 0, "assists": 0, "creepScore": int(t / 10)}}
+    me = pl("Me", "ORDER", "Ahri", me_pos, me_lvl)
+    me["scores"].update({"kills": k, "deaths": d})
+    return {
+        "gameData": {"gameTime": t, "gameMode": "CLASSIC", "mapNumber": 11},
+        "activePlayer": {"riotId": "Me#VN2", "currentGold": 0.0},
+        "allPlayers": [me, pl("Top", "ORDER", "Garen", "TOP", 6), pl("EMid", "CHAOS", "Zed", "MIDDLE", opp_lvl),
+                       pl("ETop", "CHAOS", "Darius", "TOP", 6), pl("EJg", "CHAOS", "Lee Sin", "JUNGLE", 6)],
+        "events": {"Events": []},
+    }
+
+
+def run_selector_tests() -> None:
+    # Beacon-style detectors and the score selector behind Coach.step()
+    def has(tips: list[str], *parts: str) -> bool:
+        return any(all(p in x for p in parts) for x in tips)
+
+    # teamfight: 3 kills inside 10 s, enemies died more -> won call, once
+    c = _live_coach(set())
+    c.detect(_lane_game(600.0))
+    g = _lane_game(606.0)
+    g["events"]["Events"] = [
+        {"EventID": 50 + i, "EventName": "ChampionKill", "EventTime": at, "KillerName": "Top", "VictimName": v, "Assisters": []}
+        for i, (at, v) in enumerate(((598.0, "EMid"), (601.0, "ETop"), (604.0, "Me")))
+    ]
+    tips = c.detect(g)
+    assert has(tips, "Thắng giao tranh 2-1"), tips
+    g["gameData"]["gameTime"] = 607.0
+    assert not has(c.detect(g), "giao tranh 2-1"), "teamfight repeated"
+
+    # single death -> calm line; 0/3 -> play safe; 3/0 -> press the lead
+    c = _live_coach(set())
+    c.detect(_lane_game(400.0))
+    assert has(c.detect(_lane_game(410.0, d=1)), "Bình tĩnh"), "death calm miss"
+    c.detect(_lane_game(500.0, d=2))
+    assert has(c.detect(_lane_game(700.0, d=3)), "Đang 0/3", "chơi an toàn"), "kda bad miss"
+    c = _live_coach(set())
+    assert has(c.detect(_lane_game(400.0, k=3)), "Đang 3/0", "lấn lên"), "kda good miss"
+    assert not has(c.detect(_lane_game(405.0, k=3)), "Đang 3/0"), "kda repeated"
+
+    # level milestones: 2 before the opponent, 6 names the opponent, 9 once
+    c = _live_coach(set())
+    assert has(c.detect(_lane_game(100.0, me_lvl=2, opp_lvl=1)), "Cấp 2 trước đối thủ"), "lvl2 miss"
+    assert has(c.detect(_lane_game(400.0, me_lvl=6)), "Cấp 6 rồi, nhớ nâng chiêu cuối", "Zed"), "lvl6 miss"
+    assert has(c.detect(_lane_game(700.0, me_lvl=9)), "Cấp 9"), "lvl9 miss"
+    assert not has(c.detect(_lane_game(705.0, me_lvl=9)), "Cấp 9"), "lvl9 repeated"
+
+    # laner low HP -> back; enemy lane opponent completes an item -> named once
+    c = _live_coach(set())
+    g = _lane_game(400.0)
+    g["activePlayer"]["championStats"] = {"currentHealth": 120.0, "maxHealth": 1000.0}
+    assert has(c.detect(g), "Máu còn 12%", "biến về"), "low hp miss"
+    g = _lane_game(600.0)
+    g["allPlayers"][2]["items"] = []
+    c.detect(g)
+    g["gameData"]["gameTime"] = 610.0
+    g["allPlayers"][2]["items"] = [{"itemID": 3089, "price": 3600, "count": 1}]
+    assert has(c.detect(g), "Zed vừa xong", item_name(3089)), "enemy item miss"
+    g["gameData"]["gameTime"] = 615.0
+    assert not has(c.detect(g), "Zed vừa xong"), "enemy item repeated"
+
+    # missing lane: inferred from Smite (no question), else asked exactly once
+    g = _lane_game(40.0, me_pos="")
+    g["allPlayers"][0]["summonerSpells"] = {"a": {"rawDisplayName": "GeneratedTip_SummonerSpell_SummonerSmite_DisplayName"}}
+    tips = _live_coach(set()).detect(g)
+    assert not has(tips, "Chưa rõ") and has(tips, "Mở màn: chọn hướng dọn rừng"), tips
+    c = _live_coach(set())
+    c.ask_keys = True
+    assert has(c.detect(_lane_game(40.0, me_pos="")), "Chưa rõ bạn đi đường nào", "bấm 1"), "ask miss"
+    assert not has(c.detect(_lane_game(45.0, me_pos="")), "Chưa rõ"), "asked twice"
+    assert c.set_position("3") == "Đã ghi nhận: đường giữa." and c.pos_override == "MIDDLE"
+    assert not has(_live_coach(set()).detect(_lane_game(40.0)), "Chưa rõ"), "asked although API has the lane"
+
+    # step(): one line per turn, best score first, never a stale timer, opening lines drain in order
+    c = _live_coach(set())
+    first = c.step(_lane_game(40.0))
+    assert len(first) == 1, first
+    spoken = [first[0]]
+    for i in range(1, 40):
+        spoken += c.step(_lane_game(40.0 + i))
+    assert len(spoken) == len(set(spoken)), spoken
+    assert 2 <= len(spoken) <= 1 + 39 // 4, spoken  # TURN_GAP 4 s between lines
+    # an objective timer outranks the opening lessons queued at the same moment
+    c = _live_coach(set())
+    said = c.step(_lane_game(255.0))
+    assert len(said) == 1 and said[0].startswith("Còn 45 giây ra Rồng"), said
+    print("SELECTOR TESTS PASSED")
 
 
 def _console_keys() -> bool:
@@ -2054,8 +2768,13 @@ def _wait_with_keys(coach: Coach, sec: float, keys_ok: bool) -> bool:
     while time.monotonic() < end:
         try:
             while msvcrt.kbhit():
-                if msvcrt.getwch().lower() == "j":
+                ch = msvcrt.getwch().lower()
+                if ch == "j":
                     speak(coach.jungle_answer(), priority="high", category="jungle_answer")
+                elif ch in POS_KEYS and coach.asked_pos:  # answer to the one-time lane question
+                    ack = coach.set_position(ch)
+                    if ack:
+                        speak(ack, priority="high", category="ask")
         except OSError:
             time.sleep(max(0.0, end - time.monotonic()))
             return False
@@ -2063,20 +2782,37 @@ def _wait_with_keys(coach: Coach, sec: float, keys_ok: bool) -> bool:
     return True
 
 
+def _lower_priority() -> None:
+    # the coach must never cost game FPS: run below normal priority (TTS/OCR threads inherit it)
+    try:
+        if os.name == "nt":
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            k32.SetPriorityClass(k32.GetCurrentProcess(), 0x00004000)  # BELOW_NORMAL_PRIORITY_CLASS
+        else:
+            os.nice(5)
+    except Exception:
+        pass
+
+
 def main() -> None:
     if "--test" in sys.argv:
         run_self_test()
         return
 
-    print("Đang chờ trận Liên Minh Huyền Thoại (Ctrl+C để dừng)...", flush=True)
+    _lower_priority()
+    _items_ensure_loaded()  # fetch/cache vi_VN item names before the first tip
+    log("Đang chờ trận Liên Minh Huyền Thoại (Ctrl+C để dừng)...")
     coach = Coach()
-    mayhem_coach = MayhemAdvisor(ocr_enabled=("--ocr" in sys.argv)) if MayhemAdvisor is not None else None
+    # OCR: button, or auto burst only at ARAM Mayhem augment milestones (aram_mayhem.AUTO_OCR_*)
+    mayhem_coach = MayhemAdvisor() if MayhemAdvisor is not None else None
     in_game = False
     in_mayhem = False
     last_pick_tip = ""
     keys_ok = _console_keys()
+    coach.ask_keys = keys_ok
     if keys_ok:
-        print("Bấm phím J để nghe vị trí cuối cùng của rừng địch.", flush=True)
+        log("Bấm phím J để nghe vị trí cuối cùng của rừng địch.")
 
     try:
         while True:
@@ -2101,30 +2837,36 @@ def main() -> None:
                 in_game = False
                 if in_mayhem:
                     in_mayhem = False
-                    print("\n=== KẾT THÚC TRẬN ARAM MAYHEM ===", flush=True)
+                    mayhem_coach.cancel_ocr()
+                    print(flush=True)
+                    log("=== KẾT THÚC TRẬN ARAM MAYHEM ===")
                 else:
                     summary = coach.summarize()
-                    print("\n=== TỔNG KẾT TRẬN ===\n" + summary, flush=True)
+                    print(flush=True)
+                    log("=== TỔNG KẾT TRẬN ===\n" + summary)
                     path = save_report(coach)
                     if path:
-                        print(f"Đã lưu: {path}", flush=True)
+                        log(f"Đã lưu: {path}")
                 coach = Coach()
-            else:
+                coach.ask_keys = keys_ok
+            elif not _draft_running():
                 pick = champ_select_tip()
                 if pick and pick != last_pick_tip:
                     last_pick_tip = pick
-                    print("[PICK] " + pick, flush=True)
+                    log("[PICK] " + pick)
                     speak(pick)
+            poll = POLL_SEC if in_game else POLL_IDLE_SEC
             if in_mayhem:
-                time.sleep(POLL_SEC)
+                time.sleep(poll)
             else:
-                keys_ok = _wait_with_keys(coach, POLL_SEC, keys_ok)
+                keys_ok = _wait_with_keys(coach, poll, keys_ok)
     except KeyboardInterrupt:
         if coach.snapshots:
-            print("\n=== TỔNG KẾT TRẬN ===\n" + coach.summarize(), flush=True)
+            print(flush=True)
+            log("=== TỔNG KẾT TRẬN ===\n" + coach.summarize())
             path = save_report(coach)
             if path:
-                print(f"Đã lưu: {path}", flush=True)
+                log(f"Đã lưu: {path}")
 
 
 if __name__ == "__main__":
