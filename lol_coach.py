@@ -2249,8 +2249,10 @@ def main() -> None:
                     # mid-game attach: coach.step itself says "Đã kết nối, trận đang ở phút X"
                     if mode_supported(data) and float(data.get("gameData", {}).get("gameTime", 0.0)) < CATCHUP_MIN_T:
                         speak("Đã kết nối coach. Chúc bạn đánh tốt.")
-                for tip in coach.step(data):
-                    speak(tip)
+                # ponytail: 1 luot poll = 1 cau noi; noi tung tip roi rac lam giong doc thanh list roi, khong lien mach
+                tips = coach.step(data)
+                if tips:
+                    speak(" ".join(t.rstrip(".") + "." for t in tips))
             elif in_game:
                 in_game = False
                 summary = coach.summarize()
