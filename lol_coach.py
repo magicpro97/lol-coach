@@ -193,18 +193,26 @@ def _tts_worker() -> None:
         text = _TTS_QUEUE.get()
         mp3 = Path(tempfile.gettempdir()) / f"lol_coach_{time.time_ns()}.mp3"
         try:
-            for attempt in range(3):  # ponytail: edge-tts tra NoAudioReceived tung luc (rc=1, mp3 0 byte) -> thu lai
-                subprocess.run(
-                    [EDGE_TTS, "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=True,
-                )
+            last: Exception | None = None
+            for attempt in range(4):  # ponytail: edge-tts tra NoAudioReceived tung luc (rc=1, mp3 0 byte) -> thu lai
+                if attempt:
+                    time.sleep(0.5 * 2 ** (attempt - 1))
+                try:
+                    subprocess.run(
+                        [EDGE_TTS, "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=True,
+                    )
+                except subprocess.CalledProcessError as exc:
+                    last = exc  # rc=1 cung phai retry, khong chi mp3 rong
+                    continue
                 if mp3.stat().st_size > 0:
+                    last = None
                     break
-                if attempt == 2:
-                    raise subprocess.CalledProcessError(1, EDGE_TTS, stderr="mp3 rong")
-                time.sleep(0.6)
+                last = subprocess.CalledProcessError(1, EDGE_TTS, stderr="mp3 rong")
+            if last:
+                raise last
             subprocess.run(
                 ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(mp3)],
                 stdout=subprocess.DEVNULL,
