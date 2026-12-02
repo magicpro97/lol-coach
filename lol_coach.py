@@ -23,6 +23,9 @@ API_URL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 LOG_DIR = Path.home() / "lol_coach_logs"
 POLL_SEC = 5
 VOICE = "vi-VN-HoaiMyNeural"  # HoaiMy (nu) hoac NamMinh (nam)
+# ponytail: PATH co the tro vao ban edge-tts cu (handshake 403 -> mp3 0 byte); uu tien ban uv tool moi
+_TTS_BIN = Path.home() / ".local" / "bin" / "edge-tts.exe"
+EDGE_TTS = str(_TTS_BIN) if _TTS_BIN.exists() else "edge-tts"
 
 MACRO_LESSONS = [
     "Quản lý lính: yếu thì giữ lính gần trụ, mạnh thì đẩy nhanh để lấy tempo.",
@@ -190,12 +193,18 @@ def _tts_worker() -> None:
         text = _TTS_QUEUE.get()
         mp3 = Path(tempfile.gettempdir()) / f"lol_coach_{time.time_ns()}.mp3"
         try:
-            subprocess.run(
-                ["edge-tts", "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=True,
-            )
+            for attempt in range(3):  # ponytail: edge-tts tra NoAudioReceived tung luc (rc=1, mp3 0 byte) -> thu lai
+                subprocess.run(
+                    [EDGE_TTS, "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=True,
+                )
+                if mp3.stat().st_size > 0:
+                    break
+                if attempt == 2:
+                    raise subprocess.CalledProcessError(1, EDGE_TTS, stderr="mp3 rong")
+                time.sleep(0.6)
             subprocess.run(
                 ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(mp3)],
                 stdout=subprocess.DEVNULL,
