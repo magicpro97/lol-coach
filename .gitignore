@@ -1,3 +1,2 @@
-lol_coach_logs/
+.venv/
 __pycache__/
-*.pyc

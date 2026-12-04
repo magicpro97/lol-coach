@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -186,41 +187,103 @@ _SSL_CTX.verify_mode = ssl.CERT_NONE
 
 _TTS_QUEUE: queue.Queue[str] = queue.Queue()
 _TTS_STARTED = False
+# ponytail: edge-tts is a cloud call (1.5-13s, retries, 403 handshakes); local VieNeu
+# daemon answers in ~1.5s offline. Edge stays as fallback when the venv is absent.
+_TTS_DAEMON: subprocess.Popen | None = None
+_TTS_CACHE = Path(tempfile.gettempdir()) / "lol_coach_tts_cache"
+
+
+def _start_local_daemon() -> subprocess.Popen | None:
+    global _TTS_DAEMON
+    if _TTS_DAEMON and _TTS_DAEMON.poll() is None:
+        return _TTS_DAEMON
+    here = Path(__file__).resolve().parent
+    py = here / ".venv" / "Scripts" / "python.exe"
+    if not py.exists():
+        _TTS_DAEMON = None
+        return None
+    proc = subprocess.Popen(
+        [str(py), str(here / "tts_daemon.py")],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        text=True, encoding="utf-8", bufsize=1,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    assert proc.stdin and proc.stdout
+    ready = [""]
+
+    def _wait() -> None:
+        ready[0] = (proc.stdout.readline() or "").strip()
+    th = threading.Thread(target=_wait, daemon=True)
+    th.start()
+    th.join(180)  # first run also downloads the model
+    if ready[0] != "ready":
+        proc.kill()
+        _TTS_DAEMON = None
+        return None
+    _TTS_DAEMON = proc
+    return proc
+
+
+def _synth_local(text: str, cache_hit: Path | None = None) -> Path | None:
+    """Render text to a wav with the local daemon; None when unavailable."""
+    if cache_hit and cache_hit.exists():
+        return cache_hit
+    proc = _start_local_daemon()
+    if not proc:
+        return None
+    out = _TTS_CACHE / (hashlib.sha1(text.encode("utf-8")).hexdigest() + ".wav")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        proc.stdin.write(json.dumps({"text": text, "out": str(out)}) + "\n")
+        proc.stdin.flush()
+        line = (proc.stdout.readline() or "").strip()
+    except (OSError, ValueError):
+        return None
+    if not line.startswith("ok"):
+        return None
+    return out
+
+
+def _synth_edge(text: str, mp3: Path) -> Path | None:
+    last: Exception | None = None
+    for attempt in range(4):  # ponytail: edge-tts tra NoAudioReceived tung luc (rc=1, mp3 0 byte) -> thu lai
+        if attempt:
+            time.sleep(0.5 * 2 ** (attempt - 1))
+        try:
+            subprocess.run(
+                [EDGE_TTS, "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=True,
+            )
+        except subprocess.CalledProcessError as exc:
+            last = exc  # rc=1 cung phai retry, khong chi mp3 rong
+            continue
+        if mp3.exists() and mp3.stat().st_size > 0:
+            return mp3
+        last = subprocess.CalledProcessError(1, EDGE_TTS, stderr="mp3 rong")
+    print(f"[TTS LỖI] edge-tts: {last}", flush=True)
+    return None
 
 
 def _tts_worker() -> None:
     while True:
         text = _TTS_QUEUE.get()
         mp3 = Path(tempfile.gettempdir()) / f"lol_coach_{time.time_ns()}.mp3"
+        cached = _TTS_CACHE / (hashlib.sha1(text.encode("utf-8")).hexdigest() + ".wav")
         try:
-            last: Exception | None = None
-            for attempt in range(4):  # ponytail: edge-tts tra NoAudioReceived tung luc (rc=1, mp3 0 byte) -> thu lai
-                if attempt:
-                    time.sleep(0.5 * 2 ** (attempt - 1))
-                try:
-                    subprocess.run(
-                        [EDGE_TTS, "--voice", VOICE, "--rate=+15%", "--text", text, "--write-media", str(mp3)],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                        check=True,
-                    )
-                except subprocess.CalledProcessError as exc:
-                    last = exc  # rc=1 cung phai retry, khong chi mp3 rong
-                    continue
-                if mp3.stat().st_size > 0:
-                    last = None
-                    break
-                last = subprocess.CalledProcessError(1, EDGE_TTS, stderr="mp3 rong")
-            if last:
-                raise last
+            audio = _synth_local(text, cached) or _synth_edge(text, mp3)
+            if not audio:
+                print("[TTS LỖI] không đọc được câu vừa rồi (daemon + edge-tts đều lỗi)", flush=True)
+                continue
             subprocess.run(
-                ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(mp3)],
+                ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(audio)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
         except (OSError, subprocess.CalledProcessError) as exc:
-            # ponytail: silent per-callout TTS failure hid a dead edge-tts for a whole session — say it once per failure
-            print(f"[TTS LỖI] {exc.__class__.__name__}: không đọc được câu vừa rồi (kiểm tra `edge-tts` / mạng)", flush=True)
+            # ponytail: silent per-callout TTS failure hid a dead engine for a whole session
+            print(f"[TTS LỖI] {exc.__class__.__name__}: {exc}", flush=True)
         finally:
             mp3.unlink(missing_ok=True)
             _TTS_QUEUE.task_done()
