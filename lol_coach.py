@@ -185,7 +185,7 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
-_TTS_QUEUE: queue.Queue[str] = queue.Queue()
+_TTS_QUEUE: queue.Queue[str] = queue.Queue(maxsize=2)
 _TTS_STARTED = False
 # ponytail: edge-tts is a cloud call (1.5-13s, retries, 403 handshakes); local VieNeu
 # daemon answers in ~1.5s offline. Edge stays as fallback when the venv is absent.
@@ -200,6 +200,7 @@ def _start_local_daemon() -> subprocess.Popen | None:
     here = Path(__file__).resolve().parent
     py = here / ".venv" / "Scripts" / "python.exe"
     if not py.exists():
+        print(f"[TTS] khong co venv: {py}", flush=True)
         _TTS_DAEMON = None
         return None
     proc = subprocess.Popen(
@@ -217,6 +218,7 @@ def _start_local_daemon() -> subprocess.Popen | None:
     th.start()
     th.join(180)  # first run also downloads the model
     if ready[0] != "ready":
+        print(f"[TTS] daemon khong ready sau 180s: {ready[0]!r}", flush=True)
         proc.kill()
         _TTS_DAEMON = None
         return None
@@ -240,6 +242,7 @@ def _synth_local(text: str, cache_hit: Path | None = None) -> Path | None:
     except (OSError, ValueError):
         return None
     if not line.startswith("ok"):
+        print(f"[TTS] daemon tra ve: {line!r}", flush=True)
         return None
     return out
 
@@ -295,7 +298,14 @@ def speak(text: str) -> None:
     if not _TTS_STARTED:
         threading.Thread(target=_tts_worker, daemon=True).start()
         _TTS_STARTED = True
-    _TTS_QUEUE.put(text)
+    try:
+        _TTS_QUEUE.put_nowait(text)
+    except queue.Full:
+        # ponytail: drop the oldest callout instead of speaking stale advice 3 fights late;
+        # raise maxsize if a role ever needs to hear every line.
+        _TTS_QUEUE.get_nowait()
+        _TTS_QUEUE.task_done()
+        _TTS_QUEUE.put_nowait(text)
 
 
 def fetch_game_data() -> dict | None:

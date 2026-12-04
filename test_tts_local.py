@@ -24,3 +24,13 @@ assert second == first, "cold and warm must resolve to the same cache file"
 assert warm < 0.2, f"cached line should be instant, took {warm:.2f}s"
 
 print(f"PASS cold={cold:.1f}s warm={warm:.3f}s file={first.name} {first.stat().st_size} bytes")
+
+# Callout backlog: a full queue must drop the oldest line, never speak stale advice late.
+c._TTS_STARTED = True          # speak() must not spawn the worker (no model load here)
+c._TTS_QUEUE.queue.clear()
+for line in ("mot", "hai", "ba"):
+    c.speak(line)
+assert c._TTS_QUEUE.qsize() == 2, f"queue cap broken: {c._TTS_QUEUE.qsize()}"
+assert list(c._TTS_QUEUE.queue) == ["hai", "ba"], f"oldest not dropped: {list(c._TTS_QUEUE.queue)}"
+c.speak.__globals__["_TTS_QUEUE"].queue.clear()
+print("PASS queue drops oldest, keeps 2")
