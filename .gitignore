@@ -1,2 +1,4 @@
-.venv/
+coach.out.log
+coach.err.log
 __pycache__/
+.venv/

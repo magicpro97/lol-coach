@@ -750,6 +750,10 @@ class Coach:
         self.death_causes: dict[str, int] = {}
         self.death_log: list[tuple[float, str]] = []
         self.behind_tip_said = False
+        self.early_death_said = False
+        self.sup_mark: tuple[int, float] | None = None
+        self.adc_mark: tuple[int, float] | None = None
+        self.last_roam_warn = -999.0
         self.mode_off_printed = False
         self.last_t = 0.0
 
@@ -994,6 +998,13 @@ class Coach:
                 else:
                     tips.append("Chết 2 mạng trong 3 phút rồi. Đánh chậm lại, ôm trụ farm.")
                 tips.append("Vừa hồi sinh đừng chạy lại chỗ cũ. Hái rừng hoặc đẩy lane khác, chờ đồng đội.")
+            early = [dt for dt in self.death_times if dt < 900]
+            if len(early) >= 3 and not self.early_death_said and t < 1200:
+                self.early_death_said = True
+                tips.append(
+                    f"Mạng thứ {len(early)} trước phút 15. Đổi cách chơi tới khi có món đầu:"
+                    " chỉ farm dưới trụ, không đánh tay đôi, không đẩy qua sông."
+                )
 
         # 2. Recall gold threshold (stronger call at 2000+ unspent gold)
         # a big gold drop while alive = shopped in base = a back
@@ -1321,7 +1332,9 @@ class Coach:
                 tips.append(f"{lane_opp.get('championName', 'Địch')} đã {opp_items} món hoàn chỉnh. Không đánh tay đôi khi thua đồ.")
 
         # 7. Numbers advantage / disadvantage (dead players)
-        if t >= 600 and (t - self.last_num_adv_warn >= 75):
+        # ponytail: tu phut 4 (khong phai 10) vi nua so mang chet cua owner roi vao 2-13 phut;
+        # nhanh tan cong ("ep tru") giu nguyen vi muc tieu som (Rong phut 5) cung can goi
+        if t >= 240 and (t - self.last_num_adv_warn >= 75):
             dead_enemies = sum(1 for p in players if p.get("team") != my_team and p.get("isDead"))
             dead_allies = sum(1 for p in players if p.get("team") == my_team and p.get("isDead"))
             if dead_enemies >= 2:
@@ -1407,6 +1420,25 @@ class Coach:
 
         # 10. Low-priority reminders (each its own cooldown), after jungle tracker/farm lines
         alive = not me.get("isDead")
+        # enemy support off bot lane: the usual source of the 2v1 deaths in the logs.
+        # support CS barely moves, so "not farming" alone means nothing; a missing support is
+        # inferred when our bot ADC keeps farming while the support's CS stands still.
+        if my_pos in ("BOTTOM", "UTILITY") and alive and 150 <= t <= 1200 and (t - self.last_roam_warn >= 120):
+            sup = next((p for p in enemies if p.get("position") == "UTILITY"), None)
+            opp_bot = next((p for p in enemies if p.get("position") == "BOTTOM"), None)
+            if sup and opp_bot and not sup.get("isDead"):
+                sup_cs = int(sup.get("scores", {}).get("creepScore", 0))
+                bot_cs = int(opp_bot.get("scores", {}).get("creepScore", 0))
+                if self.sup_mark is None or sup_cs > self.sup_mark[0]:
+                    self.sup_mark = (sup_cs, t)
+                if self.adc_mark is None or bot_cs > self.adc_mark[0]:
+                    self.adc_mark = (bot_cs, t)
+                if t - self.sup_mark[1] >= 90 and t - self.adc_mark[1] <= 30 and t - self.last_roam_warn >= 120:
+                    self.last_roam_warn = t
+                    tips.append(
+                        f"Hỗ trợ địch {sup.get('championName', '')} mất hút {int(t - self.sup_mark[1])} giây trong khi ADC địch vẫn farm:"
+                        " nó đang roam. Lùi về gần trụ, đừng đứng trước mặt ADC khi chỉ thấy một người."
+                    )
         # enemy laner CS stall = roaming or backed
         for p in enemies:
             pos = p.get("position", "")
@@ -1740,6 +1772,28 @@ def run_self_test() -> None:
     tips2 = c.step(base)
     assert any("Chết 2 mạng" in x for x in tips2), tips2
     assert any("Vừa hồi sinh đừng chạy lại chỗ cũ" in x for x in tips2), tips2
+    base["gameData"]["gameTime"] = 420.0
+    base["allPlayers"][0]["scores"]["deaths"] = 3
+    tips3death = c.step(base)
+    assert any("Mạng thứ 3 trước phút 15" in x for x in tips3death), tips3death
+
+    roam = {
+        "gameData": {"gameTime": 200.0},
+        "activePlayer": {"riotId": "Me#VN2", "currentGold": 300.0},
+        "allPlayers": [
+            {"riotId": "Me#VN2", "team": "ORDER", "championName": "Jinx", "position": "BOTTOM", "isDead": False, "scores": {"kills": 0, "deaths": 0, "assists": 0, "creepScore": 20}},
+            {"riotId": "AllySup#VN2", "team": "ORDER", "championName": "Lulu", "position": "UTILITY", "isDead": False, "scores": {"kills": 0, "deaths": 0, "assists": 0, "creepScore": 3}},
+            {"riotId": "OppAdc#VN2", "team": "CHAOS", "championName": "Caitlyn", "position": "BOTTOM", "isDead": False, "scores": {"kills": 0, "deaths": 0, "assists": 0, "creepScore": 25}},
+            {"riotId": "OppSup#VN2", "team": "CHAOS", "championName": "Thresh", "position": "UTILITY", "isDead": False, "scores": {"kills": 0, "deaths": 0, "assists": 0, "creepScore": 4}},
+        ],
+        "events": {"Events": []},
+    }
+    c_roam = _live_coach(set())
+    assert not any("mất hút" in x for x in c_roam.step(roam)), "support-chua-roam"
+    roam["gameData"]["gameTime"] = 300.0
+    roam["allPlayers"][2]["scores"]["creepScore"] = 35  # ADC địch vẫn farm, hỗ trợ đứng im
+    tips_roam = c_roam.step(roam)
+    assert any("Hỗ trợ địch Thresh mất hút" in x for x in tips_roam), tips_roam
     base["gameData"]["gameTime"] = 610.0
     base["allPlayers"][1]["isDead"] = True
     base["allPlayers"].append({"riotId": "Enemy2#VN2", "team": "CHAOS", "championName": "Lux", "isDead": True, "scores": {"kills": 0, "deaths": 1, "assists": 0, "creepScore": 10}})
@@ -2333,7 +2387,15 @@ def main() -> None:
                 # ponytail: 1 luot poll = 1 cau noi; noi tung tip roi rac lam giong doc thanh list roi, khong lien mach
                 tips = coach.step(data)
                 if tips:
-                    speak(" ".join(t.rstrip(".") + "." for t in tips))
+                    # ponytail: giu 1 cau noi ngan (<=28 tu); tips da xep uu tien san nen cat duoi la mat tip phu
+                    line, used = [], 0
+                    for t in tips:
+                        words = len(t.split())
+                        if line and used + words > 28:
+                            break
+                        line.append(t.rstrip(".") + ".")
+                        used += words
+                    speak(" ".join(line))
             elif in_game:
                 in_game = False
                 summary = coach.summarize()
