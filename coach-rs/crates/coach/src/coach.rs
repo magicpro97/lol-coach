@@ -53,6 +53,17 @@ enum Cd {
 /// One low-priority candidate: (text, one-shot key, cooldown attribute).
 type Low = (String, Option<String>, Option<Cd>);
 
+/// One logged champion kill: Python `kill_log[EventID] = (t, won)` extended with fight ownership.
+#[derive(Debug, Clone, Copy)]
+pub struct KillRec {
+    /// Event time, or the poll time when the event carries none.
+    pub time: f64,
+    /// The victim was an enemy.
+    pub won: bool,
+    /// The fight counts as mine: I took part, or a participant is in my lane (UTILITY = bot lane).
+    pub mine: bool,
+}
+
 /// Coach state. Field names follow Python `Coach.__init__` (lines 756-832) one-to-one; `-999.0`
 /// "never" sentinels are kept as `f64` so the cooldown arithmetic ports literally.
 #[derive(Debug)]
@@ -129,8 +140,8 @@ pub struct SrCoach {
     pub selector: TipSelector,
     /// explicit kind per text (Python `self.kinds`, filled by `_tag`).
     pub kinds: HashMap<String, String>,
-    /// kill EventID -> (time, enemy died).
-    pub kill_log: HashMap<i64, (f64, bool)>,
+    /// kill EventID -> time, enemy died, fight ownership (see [`KillRec`]).
+    pub kill_log: HashMap<i64, KillRec>,
     pub last_teamfight: f64,
     pub opp_items_seen: Option<BTreeSet<i64>>,
     pub last_tab_check: f64,
@@ -746,6 +757,18 @@ impl SrCoach {
             Some(at) => at + if soul { ELDER_RESPAWN } else { DRAGON_RESPAWN },
             None => DRAGON_FIRST,
         };
+        // 4b. Soul point: three dragons means the next one decides who gets the soul buff.
+        if drag_mine == 3 || drag_theirs == 3 {
+            let key = if drag_theirs == 3 { "soul_point:theirs" } else { "soul_point:mine" };
+            if self.once(key) {
+                tips.push(if drag_theirs == 3 {
+                    "Địch đã 3 rồng: rồng tiếp theo là linh hồn của địch. Cả team có mặt trước 45 giây, giữ Trừng Phạt, không được để mất."
+                        .to_string()
+                } else {
+                    "Team mình đã 3 rồng: rồng tiếp theo là linh hồn. Cả team có mặt trước 45 giây, giữ Trừng Phạt.".to_string()
+                });
+            }
+        }
         let time_to_dragon = next_dragon - t;
         if (30.0..=50.0).contains(&time_to_dragon) && t - self.last_dragon_warn >= 60.0 {
             self.last_dragon_warn = t;
@@ -758,6 +781,21 @@ impl SrCoach {
         if (30.0..=50.0).contains(&time_to_baron) && t - self.last_baron_warn >= 60.0 {
             self.last_baron_warn = t;
             tips.push(format!("Còn {} giây ra Baron. Đẩy lính rồi cắm mắt quanh hang Baron.", time_to_baron as i64));
+        }
+        // 5a. Baron setup and trap for laners (jungle/support have their own pre-objective timers).
+        let can_lane = !is_jungle && !is_support;
+        if can_lane && (BARON_FIRST - 90.0..=BARON_FIRST - 45.0).contains(&t) && self.once("baron_setup") {
+            tips.push(format!(
+                "Baron ra lúc {}: đẩy lính đường trên và đường giữa trước, cắm mắt hang Baron; thiếu người thì không mở.",
+                mmss(BARON_FIRST)
+            ));
+        }
+        let en_kills: i64 = players.iter().filter(|p| p.team != my_team).map(|p| p.scores.kills).sum();
+        if can_lane && (BARON_FIRST..=BARON_FIRST + 300.0).contains(&t) && team_kills - en_kills >= 5 && self.once("baron_bait")
+        {
+            tips.push(
+                "Team đang hơn mạng: đẩy lính hai đường rồi giả vờ ăn Baron để địch ra, bắt người trước khi vào hang.".into(),
+            );
         }
 
         // 5b. Objectives on the map right now (used by jungle calls below)
@@ -1078,21 +1116,47 @@ impl SrCoach {
             }
         }
 
-        // 6a. Teamfight result: 3+ champion kills inside FIGHT_WINDOW (Beacon detectTeamfight)
+        // 6f. Sidelane pressure: the enemy jungler just showed on one side, so push the other side.
+        // Low priority (one low line per quiet step) and one-shot per sighting so it cannot spam.
+        if can_lane && !me_dead {
+            if let Some((seen_t, side)) = self.enemy_jg_seen.as_ref().map(|(st, side)| (*st, side.clone())) {
+                if t - seen_t <= 15.0 && matches!(side.as_str(), "top" | "bot") {
+                    let key = format!("side_push:{}", seen_t as i64);
+                    if !self.said(&key) {
+                        let (push, shown) =
+                            if side == "top" { ("đường dưới", "phía trên") } else { ("đường trên", "phía dưới") };
+                        low.push((
+                            format!("Rừng địch vừa lộ {shown}: đẩy lính {push} rồi rút ngay, đừng đứng quá lâu."),
+                            Some(key),
+                            None,
+                        ));
+                    }
+                }
+            }
+        }
+
+        // 6a. Teamfight result: 3+ champion kills inside FIGHT_WINDOW (Beacon detectTeamfight).
+        // Only my fight is spoken: me in any kill, or a participant in my lane. Another lane's burst
+        // is still logged and counted (so it cannot be mistaken for mine later) but says nothing.
         for (i, e) in events.iter().enumerate() {
             if is_kill(e) && has_id(i) && !self.kill_log.contains_key(&e.event_id) {
                 let won = player_by_name(&e.victim_name, players).is_some_and(|v| players[v].team != my_team);
-                self.kill_log.insert(e.event_id, (if e.event_time != 0.0 { e.event_time } else { t }, won));
+                self.kill_log.insert(e.event_id, KillRec {
+                    time: if e.event_time != 0.0 { e.event_time } else { t },
+                    won,
+                    mine: fight_is_mine(e, players, mi, my_pos),
+                });
             }
         }
-        let (mut ours, mut burst) = (0usize, 0usize);
-        for &(ets, won) in self.kill_log.values() {
-            if (0.0..=FIGHT_WINDOW).contains(&(t - ets)) {
+        let (mut ours, mut burst, mut mine) = (0usize, 0usize, false);
+        for rec in self.kill_log.values() {
+            if (0.0..=FIGHT_WINDOW).contains(&(t - rec.time)) {
                 burst += 1;
-                ours += won as usize;
+                ours += rec.won as usize;
+                mine |= rec.mine;
             }
         }
-        if burst >= FIGHT_MIN_KILLS && t - self.last_teamfight >= FIGHT_WINDOW + 10.0 {
+        if burst >= FIGHT_MIN_KILLS && mine && t - self.last_teamfight >= FIGHT_WINDOW + 10.0 {
             self.last_teamfight = t;
             let theirs = burst - ours;
             let line = if ours > theirs {
@@ -1944,6 +2008,33 @@ fn player_by_name(name: &str, players: &[Player]) -> Option<usize> {
             || name == p.riot_id_game_name
             || (!rid.is_empty() && rid.split('#').next() == Some(name))
     })
+}
+
+/// Lane group used for fight ownership: TOP and MIDDLE stay apart, BOTTOM and UTILITY share the
+/// bot lane. `""` / `JUNGLE` have no lane (a jungler only owns fights they take part in).
+fn lane_group(pos: &str) -> Option<u8> {
+    match pos {
+        "TOP" => Some(0),
+        "MIDDLE" => Some(1),
+        "BOTTOM" | "UTILITY" => Some(2),
+        _ => None,
+    }
+}
+
+/// Owner rule for block 6a: a fight is mine when I am a participant (killer, assister or victim),
+/// or when any participant is in my lane (my lane opponent has my position, so equality covers it).
+/// Names that do not resolve to a player (minions, turrets) are ignored.
+fn fight_is_mine(e: &Event, players: &[Player], mi: usize, my_pos: &str) -> bool {
+    let is_me = |n: &str| player_by_name(n, players) == Some(mi);
+    if is_me(&e.killer_name) || is_me(&e.victim_name) || e.assisters.iter().any(|n| is_me(n)) {
+        return true;
+    }
+    let Some(group) = lane_group(my_pos) else { return false };
+    std::iter::once(e.killer_name.as_str())
+        .chain(e.assisters.iter().map(String::as_str))
+        .chain(std::iter::once(e.victim_name.as_str()))
+        .filter_map(|n| player_by_name(n, players))
+        .any(|i| lane_group(players[i].position.as_str()) == Some(group))
 }
 
 /// Python `_side_of(name, players, my_team)` (482): "mine" | "theirs".

@@ -152,6 +152,15 @@ pub const MACRO_LESSONS: &[&str] = &[
     "Power spike: mốc tướng mạnh lên là lên 6, hoàn thành món đồ, hoặc đủ cấp.",
     "Lane priority: đẩy lính trước thì đi trước, không có thì ôm trụ farm.",
     "Hơn người thì ép mục tiêu, thiếu người thì lùi về farm an toàn.",
+    "Giữ lính (freeze): địch đẩy sang thì đứng chắn lính ngoài tầm trụ mình, giữ vị trí farm an toàn.",
+    "Đẩy chậm (slow push): đánh lính chậm để dồn một đợt lớn rồi đẩy ập vào trụ khi có rừng hoặc mục tiêu.",
+    "Crash rồi về: đợt lính đẩy vào trụ địch thì về ngay, địch mất lính còn mình mua đồ không mất CS.",
+    "Giáp trụ: đẩy lính vào trụ khi địch vắng hoặc vừa chết để ăn lớp giáp, hết lính thì lùi.",
+    "Rồng linh hồn: đội chạm 4 rồng trước mạnh hẳn, nên từ rồng thứ 3 phải có mặt trước 45 giây.",
+    "Baron: đẩy lính hai đường trước rồi mới vào hang; địch ra trước thì câu, thiếu người thì bỏ.",
+    "Sức ép đường biên: địch dồn một phía thì đẩy đường còn lại, xong rút trước khi họ quay lại.",
+    "Dọn mắt địch: mang Máy Quét quanh mục tiêu trước khi vào, đừng để họ thấy đội hình.",
+    "Đường thua: nhường bãi và lính xa, giữ lính sát trụ, dồn sức cho đường đang thắng.",
 ];
 
 /// Python `JUNGLE_MACRO_LESSONS` (lol_coach.py).
@@ -162,6 +171,13 @@ pub const JUNGLE_MACRO_LESSONS: &[&str] = &[
     "Đi rừng: có mặt ở hang mục tiêu trước 60 giây, dọn bãi phía đó và cắm mắt trước.",
     "Đi rừng: biến về khi đã dọn xong một vòng, ra lại đúng lúc bãi hồi sinh.",
     "Đi rừng: giữ một lượt Trừng Phạt khi gần Rồng, Sứ Giả hoặc Baron.",
+    "Đi rừng: gank theo đợt lính, đợi lính đẩy về phía đồng đội rồi vào, đừng gank khi lính đang đẩy ra.",
+    "Đi rừng: đường đã thua quá xa thì bỏ, dồn gank đường đang thắng và giữ mục tiêu.",
+    "Đi rừng: ăn xong mục tiêu thì đẩy trụ đường gần nhất rồi mới về dọn rừng.",
+    "Đi rừng: trước Baron 60 giây dọn bãi phía trên, cắm mắt hang và đẩy lính đường giữa trước.",
+    "Đi rừng: từ rồng thứ 3 giữ Trừng Phạt và có mặt trước 60 giây, rồng linh hồn đổi cả trận.",
+    "Đi rừng: hơn người sau giao tranh thì ăn Baron hoặc Rồng ngay, đừng về farm.",
+    "Đi rừng: trước mục tiêu mang Máy Quét dọn mắt địch ở hang và đường vào.",
 ];
 
 /// Python `JG_STYLE_TIPS` (lol_coach.py).
@@ -198,6 +214,15 @@ pub const CHAMP_SELF_TIPS: &[(&str, &str)] = &[
     ("Garen", "Đánh Garen: trade ngắn bằng Q E rồi lùi hồi máu, canh R kết liễu."),
     ("Aatrox", "Đánh Aatrox: giữ khoảng cách rìa Q1 Q2, dùng E chỉnh góc trúng ngọt."),
     ("Jhin", "Đánh Jhin: tận dụng viên đạn thứ 4 cấu rỉa rồi lùi lại nạp đạn, đặt bẫy E ở bụi tránh gank, mở R từ xa khi team bắt được địch."),
+    ("Malphite", "Đánh Malphite: đỡ đòn mở giao tranh, giữ chiêu cuối cho lúc cả team vào, đừng dùng để chạy một mình."),
+    ("Jax", "Đánh Jax: cộng dồn đánh thường trước khi vào, giữ khống chế cho lúc địch định rút."),
+    ("Sylas", "Đánh Sylas: vào sau khi đồng đội mở, giữ khống chế cho chủ lực địch, đánh dài khi còn máu để hồi."),
+    ("Ornn", "Đánh Ornn: đỡ đòn mở giao tranh, dùng khống chế giữ chân chủ lực, đi cùng team thay vì farm lẻ."),
+    ("Sion", "Đánh Sion: đỡ đòn mở giao tranh, dùng khống chế giữ chân chủ lực, đừng để bị kéo vào đánh tay đôi một mình."),
+    ("Gwen", "Đánh Gwen: ép đánh tay đôi khi có chiêu, đừng lao vào khi địch còn khống chế."),
+    ("Ashe", "Đánh Ashe: giữ vị trí sau lính, dùng chiêu làm chậm mở giao tranh từ xa, đừng đứng gần."),
+    ("KogMaw", "Đánh Kog'Maw: cấu máu từ sau lính, giữ vị trí xa và chỉ vào khi có người đỡ đòn."),
+    ("Varus", "Đánh Varus: cấu máu bằng chiêu từ xa, giữ khống chế cho lúc địch lao vào, đừng đứng yên khi channel."),
 ];
 
 /// Python `CHAMP_ENEMY_TIPS` (lol_coach.py).
@@ -218,6 +243,24 @@ pub const CHAMP_ENEMY_TIPS: &[(&str, &str)] = &[
     ("Nidalee", "Gặp Nidalee: đừng để bị cướp bãi đầu game, gọi đường gần hỗ trợ khi Nidalee xâm lấn."),
     ("Kindred", "Gặp Kindred: giữ bãi có dấu ấn, cắm mắt chỗ đó và chờ Kindred tới để bắt."),
     ("Graves", "Gặp Graves: đừng giao tranh rừng 1v1 đầu game, Graves dọn nhanh và cướp bãi rất mạnh."),
+    ("Malphite", "Gặp Malphite: tản ra khi Malphite lên 6, đừng đứng chụm để ăn chiêu cuối khống chế."),
+    ("Jax", "Gặp Jax: đánh ngắn rồi lùi trước khi Jax cộng dồn, giữ khống chế cho lúc hắn lao vào."),
+    ("Sylas", "Gặp Sylas: né chiêu lao vào, giữ khống chế khi hắn hồi máu, đừng đánh tay đôi lâu."),
+    ("Ornn", "Gặp Ornn: đánh ngắn rồi lùi, cẩn thận khống chế mở giao tranh, đừng đứng chụm khi Ornn còn chiêu cuối."),
+    ("Sion", "Gặp Sion: né chiêu khống chế tầm xa, đánh ngắn rồi lùi khi Sion còn máu."),
+    ("Galio", "Gặp Galio: tản ra trước chiêu mở giao tranh, ép khi Galio đã dùng chiêu khống chế."),
+    ("Rell", "Gặp Rell: đứng sau lính, giữ Tốc Biến cho lúc Rell lao vào mở giao tranh."),
+    ("Ashe", "Gặp Ashe: không đứng thành hàng, giữ Tốc Biến cho chiêu mở giao tranh tầm xa."),
+    ("Varus", "Gặp Varus: né chiêu khống chế tầm xa, không đứng thành hàng, ép khi Varus đang channel."),
+    ("KogMaw", "Gặp Kog'Maw: ép sớm trước khi đủ đồ, đừng đứng trong tầm cấu máu tầm xa."),
+    ("Corki", "Gặp Corki: đừng đứng trong tầm cấu máu, giữ khống chế cho lúc Corki lao vào."),
+    ("Xerath", "Gặp Xerath: không đứng thành hàng, né chiêu cấu máu tầm xa rồi ép khi hết chiêu."),
+    ("Ziggs", "Gặp Ziggs: không đứng chụm, né bom và ép khi hắn đã dùng chiêu."),
+    ("Heimerdinger", "Gặp Heimerdinger: phá trụ phụ trước khi đánh, đừng đứng trong tầm pháo."),
+    ("Zyra", "Gặp Zyra: đừng đứng trong vùng cây, né khống chế rồi ép khi hết hạt."),
+    ("Veigar", "Gặp Veigar: ép sớm trước khi cộng dồn, né vùng khống chế."),
+    ("Vayne", "Gặp Vayne: giữ khống chế cho lúc Vayne lăn vào, đừng đuổi theo khi hắn còn Tốc Biến."),
+    ("KaiSa", "Gặp KaiSa: không đứng thành hàng, giữ khống chế cho lúc KaiSa lao vào."),
 ];
 
 /// Python `JUNGLE_SELF_TIPS` (lol_coach.py).
@@ -358,8 +401,9 @@ mod tests {
         assert!(is_tank("Tahm Kench") && is_tank("K'Sante") && !is_tank("Garen"));
         assert!(is_healer("Dr. Mundo"));
         assert!(is_assassin_lower("khazix"));
-        assert_eq!(MACRO_LESSONS.len(), 8);
-        assert_eq!(JUNGLE_MACRO_LESSONS.len(), 6);
+        // expanded for ranked SR coaching: wave control, soul/Baron setup, vision denial, conceding
+        assert_eq!(MACRO_LESSONS.len(), 17);
+        assert_eq!(JUNGLE_MACRO_LESSONS.len(), 13);
         assert_eq!(DEATH_ADVICE.len(), 6);
     }
 }

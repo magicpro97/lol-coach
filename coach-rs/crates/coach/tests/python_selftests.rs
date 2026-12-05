@@ -889,6 +889,132 @@ fn attach_mid_game_still_says_only_connect_line() {
     assert!(out.len() == 1 && out[0].starts_with("Đã kết nối, trận đang ở phút 14."), "{out:?}");
 }
 
+// ---- SR fight ownership + ranked tactics (intentionally deviates from the Python port) ----
+
+fn ck(id: i64, at: f64, killer: &str, victim: &str, assisters: &[&str]) -> Value {
+    json!({"EventID": id, "EventName": "ChampionKill", "EventTime": at, "KillerName": killer, "VictimName": victim,
+           "Assisters": assisters})
+}
+
+fn no_teamfight(tips: &[String]) -> bool {
+    !tips.iter().any(|x| x.contains("Thắng giao tranh") || x.contains("Thua giao tranh") || x.contains("Giao tranh hòa"))
+}
+
+#[test]
+fn teamfight_only_speaks_my_fight() {
+    // (a) jungler ganks mid: my participation in the burst -> spoken
+    let mut c = live(&[]);
+    let mut g = jg_game(600.0, 0.0, 60, 6, "Graves");
+    g["events"]["Events"] = json!([
+        ck(1, 596.0, "Me#VN2", "EMid#VN2", &[]),
+        ck(2, 598.0, "EAdc#VN2", "Adc#VN2", &["Me#VN2"]),
+        ck(3, 600.0, "Me#VN2", "ETop#VN2", &[]),
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Thắng giao tranh 2-1"]), "jungler gank miss {tips:?}");
+
+    // (b) my lane opponent dies in a 3-kill burst in my lane, I am absent -> spoken
+    let mut c = live(&[]);
+    let mut g = lane_game(600.0, "MIDDLE", 6, 6, 0, 0);
+    g["events"]["Events"] = json!([
+        ck(11, 596.0, "Top#VN2", "EMid#VN2", &[]),
+        ck(12, 598.0, "EMid#VN2", "Top#VN2", &[]),
+        ck(13, 600.0, "Top#VN2", "EMid#VN2", &[]),
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Thắng giao tranh 2-1"]), "lane-opponent fight miss {tips:?}");
+
+    // (c) another lane's 3-kill burst without me -> silent, but still logged/burst-counted
+    let mut c = live(&[]);
+    let mut g = lane_game(600.0, "MIDDLE", 6, 6, 0, 0);
+    g["events"]["Events"] = json!([
+        ck(21, 596.0, "ETop#VN2", "Top#VN2", &[]),
+        ck(22, 598.0, "Top#VN2", "ETop#VN2", &[]),
+        ck(23, 600.0, "ETop#VN2", "Top#VN2", &[]),
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(no_teamfight(&tips), "other lane's fight was spoken {tips:?}");
+    assert_eq!(c.kill_log.len(), 3, "other-lane kills must stay logged for bookkeeping");
+
+    // (d) mixed burst, my participation only in one kill -> spoken
+    let mut c = live(&[]);
+    let mut g = lane_game(600.0, "MIDDLE", 6, 6, 0, 0);
+    g["events"]["Events"] = json!([
+        ck(31, 596.0, "ETop#VN2", "Top#VN2", &["Me#VN2"]),
+        ck(32, 598.0, "ETop#VN2", "Top#VN2", &[]),
+        ck(33, 600.0, "Top#VN2", "ETop#VN2", &[]),
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Thua giao tranh 1-2"]), "mixed burst miss {tips:?}");
+
+    // (e) UTILITY counts as the bot lane: my side's fight is spoken even without me
+    let mut c = live(&[]);
+    let mut g = sup_game(600.0, 0.0, 6, "Leona", None, 0.0);
+    g["events"]["Events"] = json!([
+        ck(41, 596.0, "EAdc#VN2", "Adc#VN2", &[]),
+        ck(42, 598.0, "Adc#VN2", "EAdc#VN2", &[]),
+        ck(43, 600.0, "EAdc#VN2", "Adc#VN2", &[]),
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Thua giao tranh 1-2"]), "support bot-lane fight miss {tips:?}");
+
+    // (f) objective announcements stay unchanged next to a silent other-lane burst
+    let mut c = live(&[]);
+    let mut g = jg_game(600.0, 0.0, 60, 6, "Graves");
+    g["events"]["Events"] = json!([
+        {"EventID": 51, "EventName": "DragonKill", "EventTime": 596.0, "KillerName": "Me#VN2", "DragonType": "Fire"},
+        ck(52, 596.0, "ETop#VN2", "Top#VN2", &[]),
+        ck(53, 598.0, "Top#VN2", "ETop#VN2", &[]),
+        ck(54, 600.0, "ETop#VN2", "Top#VN2", &[]),
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Team mình lấy Rồng"]), "dragon announcement lost {tips:?}");
+    assert!(no_teamfight(&tips), "other lane's fight was spoken {tips:?}");
+}
+
+#[test]
+fn ranked_tactics_fire_once() {
+    // dragon soul point: enemy reaches 3 dragons -> one line, then quiet
+    let mut c = live(&[]);
+    let mut g = jg(700.0);
+    g["events"]["Events"] = json!([
+        {"EventID": 61, "EventName": "DragonKill", "EventTime": 300.0, "KillerName": "EJg#VN2", "DragonType": "Fire"},
+        {"EventID": 62, "EventName": "DragonKill", "EventTime": 500.0, "KillerName": "EJg#VN2", "DragonType": "Water"},
+        {"EventID": 63, "EventName": "DragonKill", "EventTime": 690.0, "KillerName": "EJg#VN2", "DragonType": "Air"},
+    ]);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Địch đã 3 rồng", "linh hồn"]), "soul point miss {tips:?}");
+    set_t(&mut g, 705.0);
+    assert!(!has(&say(&mut c, &g), &["Địch đã 3 rồng"]), "soul point repeated");
+
+    // baron setup 90-45 s before spawn, laners only, once
+    let mut c = live(&[]);
+    let mut g = lane_game(1120.0, "MIDDLE", 11, 11, 0, 0);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Baron ra lúc 20:00", "đẩy lính"]), "baron setup miss {tips:?}");
+    set_t(&mut g, 1130.0);
+    assert!(!has(&say(&mut c, &g), &["Baron ra lúc 20:00"]), "baron setup repeated");
+
+    // baron trap when clearly ahead -> once
+    let mut c = live(&[]);
+    let mut g = lane_game(1250.0, "MIDDLE", 11, 11, 5, 0);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["giả vờ ăn Baron", "bắt người"]), "baron bait miss {tips:?}");
+    set_t(&mut g, 1260.0);
+    assert!(!has(&say(&mut c, &g), &["giả vờ ăn Baron"]), "baron bait repeated");
+
+    // sidelane pressure: enemy jungler shows top -> push bot as a low line, once per sighting
+    let mut c = live(&[]);
+    let mut g = lane_game(600.0, "MIDDLE", 6, 6, 0, 0);
+    g["events"]["Events"] = json!([ck(71, 596.0, "EJg#VN2", "Top#VN2", &[])]);
+    say(&mut c, &g);
+    set_t(&mut g, 601.0);
+    let tips = say(&mut c, &g);
+    assert!(has(&tips, &["Rừng địch vừa lộ phía trên", "đẩy lính đường dưới"]), "side push miss {tips:?}");
+    set_t(&mut g, 602.0);
+    assert!(!has(&say(&mut c, &g), &["Rừng địch vừa lộ phía trên"]), "side push repeated");
+}
+
 // ---- performance: step() must stay ~1 ms per poll ----
 
 #[test]
