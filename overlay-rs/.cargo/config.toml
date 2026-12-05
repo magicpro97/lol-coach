@@ -1,9 +1,0 @@
-# No MSVC Build Tools on this machine: GNU toolchain (rust-toolchain.toml) linked by llvm-mingw
-# (C:\llvm-mingw\bin on PATH). llvm-mingw has no libgcc/libgcc_eh, so .cargo/mingw-shim holds
-# copies of its libunwind.a / compiler-rt builtins under those names (see .cargo/make-shim.sh).
-[build]
-target-dir = "target"
-
-[target.x86_64-pc-windows-gnu]
-linker = "x86_64-w64-mingw32-gcc"
-rustflags = ["-L", "native=C:/Users/xuanc/lol-coach/overlay-rs/.cargo/mingw-shim"]

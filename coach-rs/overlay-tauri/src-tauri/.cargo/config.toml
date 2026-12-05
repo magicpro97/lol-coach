@@ -6,4 +6,4 @@ target-dir = "target"
 
 [target.x86_64-pc-windows-gnu]
 linker = "x86_64-w64-mingw32-gcc"
-rustflags = ["-L", "native=C:/Users/xuanc/lol-coach/overlay-rs/.cargo/mingw-shim"]
+rustflags = ["-L", "native=F:/2026/lol-coach/coach-rs/.cargo/mingw-shim"]

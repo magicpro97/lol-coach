@@ -19,11 +19,13 @@ overlay-tauri/
   header.html, log.html, cards.html   3 trang = 3 cửa sổ
   src/
     api.ts            cầu nối invoke/listen (không polling)
-    header.tsx        thanh điều khiển: OCR, Đổi lõi, Tạm dừng, Chọn lõi 1..n (chỉ khi có thẻ), Đặt lại, Thử giọng, ◐−/◐+, thu gọn, đóng
-    log.tsx           danh sách tip (chữ 18, thực thể 21 tô màu, có bóng chữ)
-    cards.tsx         dải thẻ lõi ARAM Mayhem (canh theo --u = 1% chiều cao màn hình)
-    AugmentCard.tsx   thẻ: huy hiệu bậc S+/S/A/B, tỉ lệ thắng + thanh, tỉ lệ chọn, 1 dòng tag, "Khuyên Dùng", "✓ Đã chọn"
-    index.css         kính Hextech giả: gradient rgba + viền vàng, KHÔNG backdrop-filter
+    header.tsx        MỘT hình tròn trạng thái (kéo = dời, bấm = menu cùng hàng: OCR, Đổi lõi, Tạm dừng/Tiếp tục,
+                      Chọn lõi 1..n khi có thẻ, Thử giọng, Lịch sử, Nền −/+, Đặt lại, Thoát); menu tự thu lại
+    log.tsx           tip: mặc định chỉ tip đang đọc; nút "Lịch sử" bật = các tip gần đây (tối đa max_tips)
+    cards.tsx         dải thẻ lõi ARAM Mayhem (canh theo --u = 1% chiều cao màn hình); nhận chuột khi hiện
+    AugmentCard.tsx   thẻ kiểu Apple: bậc S+/S/A/B, tỉ lệ thắng + thanh, tỉ lệ chọn, tag, "Khuyên Dùng",
+                      "✓ Đã chọn", keycap 1/2/3; BẤM thẻ = chọn lõi (`pick_card`)
+    index.css         kiểu Apple: nền tối trung tính rgba, một màu nhấn #0066cc/#2997ff, thang 4/8 px, KHÔNG backdrop-filter
   src-tauri/
     src/main.rs       engine in-process + luồng engine-pump, 3 cửa sổ, lệnh, kiểm affinity mỗi 2 s
     src/bridge.rs     lệnh giao diện -> Command, EngineEvent -> payload (thuần, có test không cần GUI)
@@ -36,7 +38,7 @@ overlay-tauri/
 ## Build / chạy (một lượt, khi ĐÃ TẮT game)
 
 ```powershell
-cd C:\Users\xuanc\lol-coach\coach-rs\overlay-tauri
+cd F:\2026\lol-coach\coach-rs\overlay-tauri
 powershell -ExecutionPolicy Bypass -File tools\build.ps1           # npm install (lần đầu) + tauri build --no-bundle
 & .\src-tauri\target\release\lol-coach-overlay-tauri.exe           # chạy thật: engine Rust in-process, KHÔNG cần Python
 $env:LOL_COACH_DEMO=1; & .\src-tauri\target\release\lol-coach-overlay-tauri.exe   # xem giao diện với tip + thẻ lõi mẫu
@@ -61,10 +63,26 @@ Biến môi trường:
 
 Log ghi theo giờ ISO 8601 vào `%USERPROFILE%\lol_coach_logs\overlay_tauri.log` (overlay, engine và TTS cùng một file).
 
+## Hình tròn trạng thái
+
+| Màu | Nghĩa |
+|---|---|
+| xám `#8e8e93` | chờ trận |
+| xanh lá `#32c25a` | trong trận, đang coach |
+| vàng `#f2c230` | tạm dừng |
+| đỏ `#f2564b` | engine dừng / lỗi |
+| lam `#2997ff` | đang OCR hoặc đang đọc TTS (ước lượng theo độ dài câu, vì lc-tts không báo lúc đọc xong) |
+
+Bấm hình tròn mở menu cùng hàng (cửa sổ chỉ rộng thêm, không cao thêm nên log không nhảy). Menu tự thu khi rời chuột
+~0.9 s, sau một lệnh (OCR, Tạm dừng, Chọn lõi, Thử giọng, Đặt lại) hoặc 8 s không đụng tới. "Lịch sử" và "Nền −/+" giữ
+menu mở. "Lịch sử" lưu vào `overlay_config.json` (`"show_history": true/false`, mặc định false = chỉ tip đang đọc;
+đọc xong tip còn hiện `hide_after_s` giây rồi mờ dần 200 ms).
+
 ## Thiết kế chuột (không hook WH_MOUSE_LL)
 
-* **log** và **cards** luôn xuyên chuột (`set_ignore_cursor_events(true)` → `WS_EX_TRANSPARENT|WS_EX_LAYERED`). Mọi nút chuột và con lăn đều đi thẳng vào game. Script kiểm lại mỗi 2 s.
-* **header** là một cửa sổ nhỏ, vừa khít nội dung, có nhận chuột. Chỉ vùng header nhìn thấy mới chặn chuột.
+* **log** luôn xuyên chuột (`set_ignore_cursor_events(true)` → `WS_EX_TRANSPARENT|WS_EX_LAYERED`): mọi nút chuột và con lăn đều đi thẳng vào game.
+* **cards** xuyên chuột khi ẩn; khi dải thẻ lõi hiện (`out.cards` khác None) thì nhận chuột để bấm thẻ, và trả lại xuyên chuột ngay khi ẩn. Script kiểm lại mỗi 2 s.
+* **header** là một cửa sổ nhỏ, vừa khít nội dung (menu đóng: đúng hình tròn 28×28 px logic), có nhận chuột. Chỉ vùng header nhìn thấy mới chặn chuột.
   **Hạn chế:** chuột phải, chuột giữa và con lăn *trên đúng vùng header* không xuyên xuống game.
   `WM_NCHITTEST` không phân biệt được nút chuột, còn `HTTRANSPARENT` chỉ chuyển tiếp trong cùng một thread, không sang cửa sổ game.
   Cách khắc phục:
@@ -103,7 +121,8 @@ Log ghi theo giờ ISO 8601 vào `%USERPROFILE%\lol_coach_logs\overlay_tauri.log
 |---|---|
 | 📷 OCR / ↻ Đổi lõi (chờ 350 ms) | `Ocr` |
 | ⏸ Tạm dừng / ▶ Tiếp tục | `Pause` / `Resume` (engine xả hàng đợi TTS khi dừng) |
-| Chọn lõi 1..n (chỉ hiện khi đang có thẻ lõi) | `Pick { index }`; thẻ đó có huy hiệu "✓ Đã chọn" ~1,2 s rồi ẩn |
+| Bấm thẻ lõi 1..3 (cửa sổ thẻ) | `pick_card(index)` → `Pick { index }`; nếu game đang giữ focus thì `SendInput` đúng một lần nhấn/nhả phím 1..3 để màn chọn lõi của game chọn cùng thẻ. Không có đề xuất đang chờ = không gửi gì |
+| Chọn lõi 1..n (menu hình tròn, dự phòng) | `Pick { index }`; thẻ đó có huy hiệu "✓ Đã chọn" ~1,2 s rồi ẩn |
 | Đặt lại | `Reset` |
 | 🔊 Thử giọng | `TtsTest` |
 | ◐−/◐+ (độ đục) | không qua engine: lưu `overlay_config.json` |
@@ -118,7 +137,14 @@ Log ghi theo giờ ISO 8601 vào `%USERPROFILE%\lol_coach_logs\overlay_tauri.log
 | `Exit` | `status.engine_dead` → nút ⟳ Chạy lại engine |
 
 Thẻ: tối đa 3, thứ tự trái → phải trên màn hình; bậc S+/S/A/B; tỉ lệ 0..1 (`null` = không có dữ liệu).
-Overlay không bấm/gõ gì trong game.
 
-Vị trí thẻ lấy từ `overlay_config.json`, cần chỉnh theo màn hình thật:
+Chọn lõi: bấm thẻ trong overlay (hoặc phím 1/2/3 trong game khi thẻ đang hiện). Overlay chỉ gửi đúng một lần
+nhấn/nhả phím số tương ứng qua `SendInput`, không modifier, không phím khác, và chỉ khi cửa sổ tiền cảnh là
+`League of Legends.exe`/lớp `RiotWindowClass` — không gõ gì vào cửa sổ khác. Khi thẻ hiện, một luồng poll
+`GetAsyncKeyState` 50 ms (không hook) bắt phím 1/2/3 hàng số và numpad để ghi nhận pick người chơi đã bấm trong
+game, và bỏ qua ~200 ms sau `SendInput` của chính overlay để không ghi nhận hai lần.
+
+Vị trí/kích thước thẻ lấy từ `overlay_config.json`, cần chỉnh theo màn hình thật:
 `aug_top` (đỉnh dải thẻ, tính theo phần chiều cao màn hình), `aug_card_w` và `aug_gap` (tính theo phần bề rộng vùng 16:9).
+Mặc định gọn: `aug_card_w` 0.14, `aug_gap` 0.03 — ở 1080p mỗi thẻ ~269 px, cả dải 3 thẻ ~930 px (không phủ kín màn hình).
+Cửa sổ thẻ đo cả padding trên/dưới của thẻ (huy hiệu bậc nổi + mép tag) nên không cắt chữ; đo lại khi font tải xong.

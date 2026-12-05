@@ -19,6 +19,10 @@ export interface Tip {
   category: string;
   high: boolean;
   error: boolean;
+  /** engine đã đưa tip cho TTS (chỉ để hiển thị, overlay không đọc lại) */
+  spoken: boolean;
+  /** ước lượng lúc đọc xong (ms epoch); 0 = không đọc */
+  speak_end: number;
 }
 
 export interface Status {
@@ -39,6 +43,12 @@ export interface Status {
   cards_n: number;
   aug_card_w: number;
   aug_gap: number;
+  /** nút "Lịch sử": true = các tip gần đây; false = chỉ tip đang đọc */
+  show_history: boolean;
+  /** hình tròn màu lam tới mốc này (ms epoch): đang OCR / đang đọc */
+  busy_until: number;
+  /** TTS đang bật */
+  tts: boolean;
 }
 
 export type Tier = "S+" | "S" | "A" | "B";
@@ -84,8 +94,11 @@ export function onCards(cb: (c: CardsPayload) => void): Promise<UnlistenFn> {
 /** Lệnh engine (Rust đổi thành lol_coach::Command). "pick" = xác nhận thẻ lõi 1-3 (Command::Pick). */
 export const engineCmd = (cmd: "ocr" | "pause" | "resume" | "reset" | "pick" | "choose", which?: string) =>
   invoke<void>("engine_cmd", { cmd, which: which ?? null }).catch((e) => console.error(e));
+/** Bấm thẻ lõi 1-3: engine ghi nhận Command::Pick + gửi đúng phím 1..3 cho game nếu đang có đề xuất. */
+export const pickCard = (index: number) => invoke<void>("pick_card", { index }).catch((e) => console.error(e));
 export const adjustAlpha = (delta: number) => invoke<void>("adjust_alpha", { delta });
 export const toggleCollapse = () => invoke<void>("toggle_collapse");
+export const setHistory = (on: boolean) => invoke<void>("set_history", { on });
 export const restartEngine = () => invoke<void>("restart_engine");
 export const quitApp = () => invoke<void>("quit_app");
 export const fitHeader = (w: number, h: number) => invoke<void>("fit_header", { w, h });

@@ -1,10 +1,12 @@
-// Cửa sổ "log": LUÔN xuyên chuột, co vừa nội dung. Vị trí/ẩn/hiện do Rust (layout::solve) quyết, không bao giờ đè
-// header hay thẻ lõi. Tip: mới nhất ở trên, tối đa max_tips, mỗi tip tối đa 3 dòng, tip trùng nội dung được THAY
-// (đưa lên đầu) chứ không nhân đôi, tip quá hide_after_s giây bị dọn khỏi danh sách. Không vòng lặp: một setTimeout
-// duy nhất hẹn đúng lần hết hạn kế tiếp; DOM chỉ đổi khi có sự kiện.
-// "DOM density" (học từ dbx docs/performance/dom-density-audit.md): không giữ lịch sử — cả state JS lẫn DOM chỉ
-// giữ tối đa max_tips tip (mặc định 6, trần 30), mỗi TipLine memo theo khoá id ổn định nên tip mới chỉ thêm 1 nút
-// cha và render lại đúng dòng vừa đổi trạng thái (fresh/old), không render lại cả danh sách.
+// Cửa sổ "log": LUÔN xuyên chuột, co vừa nội dung. Vị trí/ẩn/hiện do Rust (layout::solve): cạnh trái log trùng
+// cạnh trái hình tròn trạng thái, cách đáy hình tròn 8 px; chữ bắt đầu đúng trục tâm hình tròn (14 px).
+//
+// Hai chế độ (nút "Lịch sử" trong menu, lưu overlay_config.json `show_history`):
+//  * TẮT (mặc định): chỉ MỘT tip, tip đang được đọc (TTS). Đọc xong vẫn giữ hide_after_s giây rồi mờ dần (200 ms)
+//    và ẩn. Không có TTS: tip mới nhất, giữ hide_after_s giây. Tip lỗi luôn được hiện.
+//  * BẬT: các tip gần đây, mới nhất ở trên, tối đa max_tips (mặc định 6, trần 30), mỗi tip tối đa 3 dòng.
+// Tip trùng nội dung được THAY (đưa lên đầu) chứ không nhân đôi. Không vòng lặp: một setTimeout duy nhất hẹn
+// đúng mốc kế tiếp (đọc xong / bắt đầu mờ / ẩn); DOM chỉ đổi khi có sự kiện hoặc tới mốc.
 import { StrictMode, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
@@ -12,34 +14,33 @@ import { fitLog, measure, onStatus, onTip, snapshot, type Status, type Tip } fro
 
 /** số tip giữ trong state khi chưa biết max_tips (Rust gửi status ngay sau snapshot) */
 const KEEP_DEFAULT = 6;
+/** mờ dần trước khi ẩn (ms), khớp transition .tip-out trong index.css */
+const FADE_MS = 200;
 const ENTITY = new Set(["item", "champion", "objective", "spell"]);
 
-function baseColor(t: Tip): string {
-  if (t.error) return "#F85149";
-  if (t.high) return "#FFA657";
-  if (t.category === "mayhem") return "#D2A8FF";
-  if (t.category === "system") return "#A0A8B2";
-  return "#EBF0F5";
+function tone(t: Tip): string {
+  if (t.error) return "tone-error";
+  if (t.high) return "tone-high";
+  if (t.category === "mayhem") return "tone-mayhem";
+  if (t.category === "system") return "tone-system";
+  return "";
 }
 
-const TipLine = memo(function TipLine({ t, fresh, old }: { t: Tip; fresh: boolean; old: boolean }) {
-  const accent = t.error ? "#F85149" : t.high ? "#FFA657" : t.category === "mayhem" ? "#D2A8FF" : "rgba(200,170,110,0.55)";
+const TipLine = memo(function TipLine(p: { t: Tip; fresh: boolean; old: boolean; playing: boolean; time: boolean }) {
+  const { t } = p;
   return (
-    <div
-      className={`tip-line flex items-baseline gap-2 border-l-2 py-[3px] pl-2 ${fresh ? "tip-enter" : ""}`}
-      style={{ borderColor: accent, color: baseColor(t), opacity: old ? 0.82 : 1 }}
-    >
-      <span className="shrink-0 font-mono text-[12px] text-[#828A95]">{t.when}</span>
-      <span className="tip-clamp min-w-0 break-words leading-snug" style={{ fontSize: "var(--fs-tip)" }}>
+    <div className={`tip-row ${tone(t)} ${p.playing ? "playing" : ""} ${p.old ? "old" : ""} ${p.fresh ? "tip-enter" : ""}`}>
+      {p.time && <span className="tip-time">{t.when.slice(0, 5)}</span>}
+      <span className="tip-text tip-clamp">
         {t.parts.length === 0
           ? t.text
-          : t.parts.map((p, i) =>
-              p.kind && ENTITY.has(p.kind) ? (
-                <span key={i} className={`ent ent-${p.kind}`}>
-                  {p.text}
+          : t.parts.map((x, i) =>
+              x.kind && ENTITY.has(x.kind) ? (
+                <span key={i} className={`ent ent-${x.kind}`}>
+                  {x.text}
                 </span>
               ) : (
-                <span key={i}>{p.text}</span>
+                <span key={i}>{x.text}</span>
               ),
             )}
       </span>
@@ -53,10 +54,54 @@ function addTip(list: Tip[], t: Tip, keep: number): Tip[] {
   return [t, ...list.filter((x) => x.text !== t.text)].slice(0, keep);
 }
 
-function alive(list: Tip[], ttlS: number, now: number): Tip[] {
-  if (ttlS <= 0) return list;
-  const cut = now - ttlS * 1000;
-  return list.filter((t) => t.ts >= cut);
+interface View {
+  shown: Tip[];
+  /** id tip đang phát TTS (vạch lam bên trái), -1 = không */
+  playing: number;
+  /** mốc kế tiếp cần vẽ lại (ms epoch), 0 = không có */
+  wake: number;
+  /** đang mờ dần trước khi ẩn */
+  fading: boolean;
+}
+
+/** mốc hữu hạn gần nhất sau `now` (0 = không có) */
+function nextWake(marks: number[], now: number): number {
+  const m = Math.min(...marks.filter((x) => x > now && Number.isFinite(x)));
+  return Number.isFinite(m) ? m : 0;
+}
+
+/** Chế độ TẮT lịch sử: chọn đúng một tip. */
+function current(tips: Tip[], st: Status, now: number): View {
+  const ttl = st.hide_after_s * 1000;
+  const marks: number[] = [];
+  // tip đang đọc = tip được đọc CŨ nhất chưa đọc xong (các tip sau đang xếp hàng)
+  let playing: Tip | undefined;
+  for (const t of tips) if (t.spoken && t.speak_end > now) playing = t;
+  if (playing) marks.push(playing.speak_end);
+  let pick: Tip | undefined = playing;
+  if (playing) {
+    // tip lỗi mới hơn tip đang đọc thì hiện lỗi (không được im lặng)
+    const err = tips.find((t) => t.error);
+    if (err && err.ts > playing.ts) pick = err;
+  } else {
+    // không câu nào đang đọc: tip được đọc / tip lỗi mới nhất (không có TTS: tip mới nhất), giữ hide_after_s
+    pick = tips.find((t) => (st.tts ? t.spoken || t.error : true));
+  }
+  if (!pick) return { shown: [], playing: -1, wake: 0, fading: false };
+  const end = Math.max(pick.speak_end, pick.ts);
+  const hideAt = ttl <= 0 ? Infinity : end + ttl;
+  if (hideAt <= now) return { shown: [], playing: -1, wake: nextWake(marks, now), fading: false };
+  const fadeAt = hideAt - FADE_MS;
+  marks.push(fadeAt, hideAt);
+  return { shown: [pick], playing: pick === playing ? pick.id : -1, wake: nextWake(marks, now), fading: now >= fadeAt };
+}
+
+/** Chế độ BẬT lịch sử: max_tips tip mới nhất (không hết hạn; tắt "Lịch sử" để ẩn). */
+function history(tips: Tip[], st: Status, now: number): View {
+  const shown = tips.slice(0, Math.max(1, st.max_tips));
+  let playing: Tip | undefined;
+  for (const t of shown) if (t.spoken && t.speak_end > now) playing = t;
+  return { shown, playing: playing?.id ?? -1, wake: playing?.speak_end ?? 0, fading: false };
 }
 
 function Log() {
@@ -71,8 +116,9 @@ function Log() {
   useEffect(() => {
     let on = true;
     const setStatus = (s: Status) => {
-      keep.current = Math.max(1, s.max_tips);
+      keep.current = Math.max(KEEP_DEFAULT, s.max_tips);
       setSt(s);
+      setNow(Date.now());
     };
     const unS = onStatus((s) => on && setStatus(s));
     const unT = onTip((t) => {
@@ -85,7 +131,7 @@ function Log() {
       if (!on) return;
       setSt((cur) => {
         if (cur) return cur;
-        keep.current = Math.max(1, s.status.max_tips);
+        keep.current = Math.max(KEEP_DEFAULT, s.status.max_tips);
         return s.status;
       });
       setTips((cur) => [...s.tips].reverse().reduce((l, t) => addTip(l, t, keep.current), cur));
@@ -98,22 +144,19 @@ function Log() {
     };
   }, []);
 
-  const ttl = st?.hide_after_s ?? 30;
-  const live = alive(tips, ttl, now);
-  const shown = st ? live.slice(0, st.max_tips) : [];
+  const view: View = st ? (st.show_history ? history(tips, st, now) : current(tips, st, now)) : { shown: [], playing: -1, wake: 0, fading: false };
 
-  // một timer duy nhất tới lần hết hạn kế tiếp -> dọn tip cũ (không polling)
+  // một timer duy nhất tới mốc kế tiếp (đọc xong / mờ dần / ẩn) -> không polling
   useEffect(() => {
-    if (ttl <= 0 || live.length === 0) return;
-    const next = Math.min(...live.map((t) => t.ts)) + ttl * 1000 - Date.now();
-    const id = window.setTimeout(() => setNow(Date.now()), Math.max(50, next + 20));
+    if (!view.wake) return;
+    const id = window.setTimeout(() => setNow(Date.now()), Math.max(16, view.wake - Date.now() + 10));
     return () => window.clearTimeout(id);
-  }, [live.length, ttl, now]);
+  }, [view.wake, now]);
 
   // đo đồng bộ sau mỗi lần DOM đổi -> Rust xếp vị trí/hiện/ẩn (bỏ qua nếu không đổi)
   useLayoutEffect(() => {
     if (!st) return;
-    const show = shown.length > 0 && !st.collapsed;
+    const show = view.shown.length > 0 && !st.collapsed;
     const [w, h] = measure(root.current);
     const key = `${w}x${h}:${show}`;
     if (key === last.current) return;
@@ -122,18 +165,21 @@ function Log() {
   });
 
   if (!st) return null;
+  if (view.shown.length === 0) return <div ref={root} />;
+  const hist = st.show_history;
   const style = {
     "--a": st.bg_alpha,
     "--fs-tip": `${st.font_tip}px`,
     "--fs-entity": `${st.font_entity}px`,
-    width: `${st.log_width}px`,
+    // lịch sử: bề rộng cố định (danh sách không nhảy ngang); một tip: co theo chữ, tối đa log_width
+    width: hist ? `${st.log_width}px` : undefined,
+    maxWidth: `${st.log_width}px`,
   } as CSSProperties;
 
-  if (shown.length === 0) return <div ref={root} style={{ width: `${st.log_width}px` }} />;
   return (
-    <div ref={root} className="hx-panel flex flex-col gap-0.5 px-2.5 py-2 font-ui" style={style}>
-      {shown.map((t, i) => (
-        <TipLine key={t.id} t={t} fresh={t.id === freshId && i === 0} old={i > 0} />
+    <div ref={root} className={`panel log font-sys ${view.fading ? "tip-out" : ""}`} style={style}>
+      {view.shown.map((t, i) => (
+        <TipLine key={t.id} t={t} fresh={t.id === freshId && i === 0} old={hist && i > 0} playing={t.id === view.playing} time={hist} />
       ))}
     </div>
   );

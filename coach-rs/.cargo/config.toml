@@ -1,12 +1,12 @@
 # Same setup as overlay-rs: GNU toolchain (rust-toolchain.toml) linked by llvm-mingw
-# (C:\llvm-mingw\bin on PATH). Reuses overlay-rs's libgcc shim (see overlay-rs/.cargo/make-shim.sh).
+# (C:\llvm-mingw\bin on PATH). Reuses the libgcc shim in coach-rs/.cargo (see coach-rs/.cargo/make-shim.sh).
 # Build with CARGO_TARGET_DIR unset so the target dir below is used.
 [build]
 target-dir = "target"
 
 [target.x86_64-pc-windows-gnu]
 linker = "x86_64-w64-mingw32-gcc"
-rustflags = ["-L", "native=C:/Users/xuanc/lol-coach/overlay-rs/.cargo/mingw-shim"]
+rustflags = ["-L", "native=F:/2026/lol-coach/coach-rs/.cargo/mingw-shim"]
 
 # Tăng tốc build (TUỲ CHỌN, kiểu .cargo/config.toml của dbx; KHÔNG bật mặc định):
 # * lld: ĐÃ dùng sẵn — linker x86_64-w64-mingw32-gcc của llvm-mingw là clang gọi ld.lld (`-Wl,--version` in

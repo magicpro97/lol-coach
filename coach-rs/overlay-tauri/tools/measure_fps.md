@@ -6,7 +6,7 @@ Script không chụp màn hình, không mở cửa sổ toàn màn hình, không
 ## 1. Đo tự động (≈ 35 s tổng, mỗi pha ≤ 15 s)
 
 ```powershell
-cd C:\Users\xuanc\lol-coach\coach-rs\overlay-tauri
+cd F:\2026\lol-coach\coach-rs\overlay-tauri
 powershell -ExecutionPolicy Bypass -File tools\measure_fps.ps1
 # so với overlay-rs cũ (cùng máy, cùng điều kiện):
 powershell -ExecutionPolicy Bypass -File tools\measure_fps.ps1 -Exe ..\..\overlay-rs\target\release\lol-coach-overlay.exe

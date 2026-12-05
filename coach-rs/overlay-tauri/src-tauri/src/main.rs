@@ -10,9 +10,11 @@
 //!     - "header": nhỏ, KHÔNG xuyên chuột (nút bấm + kéo). Không hook chuột nào cả.
 //!       Chế độ `header_requires_ctrl`: header cũng xuyên chuột, chỉ nhận chuột khi giữ Ctrl trên nó.
 //!     - "log": tip, LUÔN xuyên chuột (set_ignore_cursor_events(true)), co vừa nội dung, tự ẩn khi không có tip.
-//!     - "cards": thẻ lõi ARAM Mayhem (bậc/tỉ lệ thắng/tỉ lệ chọn/tag), LUÔN xuyên chuột, chỉ hiện khi engine
-//!       phát EngineEvent::Augments (màn chọn lõi); ẩn khi AugmentsHide/hết trận. Nút "Chọn lõi 1..n" (header,
-//!       chỉ hiện khi có thẻ) gửi Command::Pick; thẻ đã chọn có huy hiệu "Đã chọn" ~1.2 s rồi ẩn.
+//!     - "cards": thẻ lõi ARAM Mayhem (bậc/tỉ lệ thắng/tỉ lệ chọn/tag), chỉ hiện khi engine phát
+//!       EngineEvent::Augments (màn chọn lõi); ẩn khi AugmentsHide/hết trận. Xuyên chuột khi ẩn, nhận chuột khi
+//!       dải thẻ đang hiện: bấm thẻ i = `pick_card` -> Command::Pick + gửi đúng phím 1..3 cho game (game giữ
+//!       focus). Nút "Chọn lõi 1..n" trong menu hình tròn vẫn là đường dự phòng. Thẻ đã chọn có huy hiệu
+//!       "Đã chọn" ~1.2 s rồi ẩn; poll 50 ms bắt phím 1..3 (hàng số + numpad) khi thẻ hiện để không sót pick.
 //! * OCR chỉ khi bấm nút (Command::Ocr) hoặc ARAM Mayhem ở mốc cấp lõi (lc-aram tự quyết).
 //! * Một bản duy nhất (lol_coach::sys::single_instance, chung mutex với lol-coach.exe), tiến trình BELOW_NORMAL,
 //!   log ISO 8601 (lc-log) vào ~/lol_coach_logs/overlay_tauri.log — cùng file với log của engine.
@@ -21,6 +23,7 @@
 mod bridge;
 mod config;
 mod layout;
+mod pick;
 mod recover;
 #[allow(dead_code)] // single_instance/below_normal_priority cũ: nay dùng lol_coach::sys
 mod win;
@@ -39,10 +42,17 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEven
 /// trần số tip giữ lại phía Rust: chỉ cần đủ để `snapshot` vẽ lại cửa sổ log sau khi nạp lại (tự phục hồi
 /// WebView2) — cửa sổ log hiện `max_tips` tip mới nhất. Thực tế giữ `2 * max_tips` (có chỗ cho tip trùng nội dung).
 const MAX_TIPS: usize = 24;
-/// khoảng cách header -> log (px logic)
-const GAP: f64 = 6.0;
+/// khoảng cách hình tròn/menu -> log (px logic), cùng thang 4/8 px với CSS
+const GAP: f64 = 8.0;
+/// cạnh cửa sổ header lúc menu đóng (px logic) = đường kính hình tròn trạng thái (src/index.css .orb)
+const ORB: f64 = 28.0;
+/// "OCR": hình tròn màu lam tối đa bấy lâu (xoá sớm khi có thẻ lõi hoặc tip lỗi)
+const OCR_BUSY: Duration = Duration::from_millis(6000);
 /// tham số mặc định Tauri đặt cho WebView2 (phải giữ khi tự đặt additional_browser_args)
 const BASE_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+
+/// "Thử giọng": hình tròn màu lam chừng này (câu thử của lc-tts dài ~3 s, cộng thời gian tổng hợp lại)
+const TTS_TEST_MS: u64 = 4000;
 
 /// thẻ đã chọn giữ huy hiệu "Đã chọn" bấy lâu rồi mới ẩn (engine báo AugmentsHide ngay khi Pick)
 const PICK_HOLD: Duration = Duration::from_millis(1200);
@@ -78,6 +88,16 @@ struct Ui {
     picked: Option<u32>,
     /// tăng mỗi bộ thẻ mới: hẹn giờ ẩn sau Pick chỉ ẩn đúng bộ đã chọn
     cards_gen: u64,
+    /// ước lượng lúc TTS đọc xong câu cuối trong hàng đợi (ms epoch, 0 = im)
+    speak_until: u64,
+    /// đang OCR tới mốc này (ms epoch, 0 = không)
+    ocr_until: u64,
+    /// lc-tts khởi động được
+    tts_on: bool,
+}
+
+fn now_ms() -> u64 {
+    chrono::Local::now().timestamp_millis().max(0) as u64
 }
 
 impl Ui {
@@ -98,6 +118,8 @@ struct Shared {
     hwnd_log: AtomicIsize,
     hwnd_cards: AtomicIsize,
     quitting: AtomicBool,
+    /// ms epoch lần SendInput phím 1..3 gần nhất: poll bỏ qua phím trong SUPPRESS_MS (0 = chưa gửi)
+    pick_sent: AtomicU64,
     /// đang tạo lại cửa sổ sau khi browser WebView2 chết: chặn "thoát vì hết cửa sổ"
     recovering: AtomicBool,
     /// ngân sách tự phục hồi: [header, log, cards] (renderer) + browser (tạo lại cả bộ)
@@ -135,6 +157,9 @@ impl Shared {
             cards_n: u.cards.len(),
             aug_card_w: u.cfg.aug_card_w,
             aug_gap: u.cfg.aug_gap,
+            show_history: u.cfg.show_history,
+            busy_until: u.speak_until.max(u.ocr_until),
+            tts: u.tts_on,
         }
     }
 
@@ -144,9 +169,23 @@ impl Shared {
     }
 
     fn push_tip(&self, text: String, parts: Vec<Part>, category: String, high: bool, error: bool) -> Arc<TipOut> {
+        self.push_tip_say(text, parts, category, high, error, false)
+    }
+
+    /// `say`: engine đã đưa tip cho TTS -> ước lượng lúc đọc xong (câu xếp hàng sau câu đang đọc). Chỉ hiển thị.
+    fn push_tip_say(&self, text: String, parts: Vec<Part>, category: String, high: bool, error: bool, say: bool) -> Arc<TipOut> {
         let mut u = self.ui.lock().unwrap();
         u.next_id += 1;
         let now = chrono::Local::now();
+        let ms = now.timestamp_millis().max(0) as u64;
+        let spoken = say && u.tts_on && !u.paused;
+        let speak_end = if spoken { u.speak_until.max(ms) + bridge::speak_ms(&text) } else { 0 };
+        if spoken {
+            u.speak_until = speak_end;
+        }
+        if error {
+            u.ocr_until = 0; // OCR lỗi -> thôi màu lam
+        }
         let t = Arc::new(TipOut {
             id: u.next_id,
             when: now.format("%H:%M:%S").to_string(),
@@ -156,6 +195,8 @@ impl Shared {
             category,
             high,
             error,
+            spoken,
+            speak_end,
         });
         u.tips.push_front(Arc::clone(&t));
         let cap = u.tip_cap();
@@ -185,6 +226,9 @@ fn set_cards(app: &AppHandle, sh: &Shared, cards: Vec<AugmentCard>, level: u32) 
         let mut u = sh.ui.lock().unwrap();
         if u.cards.is_empty() && empty {
             return;
+        }
+        if !empty {
+            u.ocr_until = 0; // OCR xong: có thẻ
         }
         u.cards = cards.into();
         u.cards_level = level;
@@ -243,8 +287,12 @@ fn start_engine(app: &AppHandle, sh: &S) {
     let mut topts = lc_tts::Options::from_env(&cfg);
     topts.report = Some(report);
     let speaker: Option<Box<dyn lol_coach::Speaker>> = match lc_tts::Tts::start_with(topts) {
-        Ok(t) => Some(Box::new(t)),
+        Ok(t) => {
+            sh.ui.lock().unwrap().tts_on = true;
+            Some(Box::new(t))
+        }
         Err(e) => {
+            sh.ui.lock().unwrap().tts_on = false;
             log(&format!("[TTS] tắt: {e}"));
             let tip = sh.push_tip(format!("TTS tắt: {e}"), vec![], "system".into(), false, true);
             emit_tip(app, &tip);
@@ -290,15 +338,22 @@ fn pump(app: AppHandle, sh: S, engine: lol_coach::Engine, gen: u64, done: Sender
 fn apply(app: &AppHandle, sh: &S, a: Action) {
     match a {
         // tip say=true đã được engine đọc (lc-tts); ở đây CHỈ hiển thị
-        Action::Tip { text, parts, category, high, error } => {
-            let tip = sh.push_tip(text, parts, category, high, error);
+        Action::Tip { text, parts, category, high, error, say } => {
+            let busy = sh.status().busy_until;
+            let tip = sh.push_tip_say(text, parts, category, high, error, say);
             emit_tip(app, &tip);
+            if sh.status().busy_until != busy {
+                emit_status(app, sh); // hình tròn: màu lam tới lúc đọc xong / thôi OCR
+            }
         }
         Action::Status { paused, in_game } => {
             {
                 let mut u = sh.ui.lock().unwrap();
                 u.paused = paused;
                 u.in_game = in_game;
+                if paused {
+                    u.speak_until = 0; // Pause xả hàng đợi TTS
+                }
             }
             if !in_game {
                 set_cards(app, sh, vec![], 0); // ngoài trận: không có màn chọn lõi
@@ -383,7 +438,8 @@ fn relayout(app: &AppHandle, sh: &Shared) {
             if input.log.is_some() && out.log.is_none() { " — log tạm ẩn vì hết chỗ" } else { "" },
         ));
     }
-    let apply = |w: &WebviewWindow, hwnd: isize, r: Option<layout::R>, old: Option<layout::R>| match r {
+    // log LUÔN xuyên chuột; cards nhận chuột khi dải thẻ hiện (bấm thẻ = pick_card), ẩn thì xuyên chuột.
+    let apply = |w: &WebviewWindow, hwnd: isize, r: Option<layout::R>, old: Option<layout::R>, click_through: bool| match r {
         Some(r) => {
             if old.map(|o| (o.w, o.h)) != Some((r.w, r.h)) {
                 let _ = w.set_size(PhysicalSize::new(r.w.max(1) as u32, r.h.max(1) as u32));
@@ -391,16 +447,22 @@ fn relayout(app: &AppHandle, sh: &Shared) {
             if old.map(|o| (o.x, o.y)) != Some((r.x, r.y)) {
                 let _ = w.set_position(PhysicalPosition::new(r.x, r.y));
             }
-            if !win::is_click_through(hwnd) {
-                let _ = w.set_ignore_cursor_events(true);
+            if win::is_click_through(hwnd) != click_through {
+                let _ = w.set_ignore_cursor_events(click_through);
             }
             win::show_noactivate(hwnd);
         }
-        None => win::hide(hwnd),
+        None => {
+            if !win::is_click_through(hwnd) {
+                let _ = w.set_ignore_cursor_events(true);
+            }
+            win::hide(hwnd);
+        }
     };
     let _ = collapsed;
-    apply(&lg, sh.hwnd_log.load(Relaxed), out.log, prev.and_then(|p| p.log));
-    apply(&cd, sh.hwnd_cards.load(Relaxed), out.cards, prev.and_then(|p| p.cards));
+    let cards_click_through = out.cards.is_none();
+    apply(&lg, sh.hwnd_log.load(Relaxed), out.log, prev.and_then(|p| p.log), true);
+    apply(&cd, sh.hwnd_cards.load(Relaxed), out.cards, prev.and_then(|p| p.cards), cards_click_through);
 }
 
 /// relayout từ luồng bất kỳ
@@ -453,6 +515,11 @@ fn engine_cmd(cmd: String, which: Option<String>, app: AppHandle, sh: State<'_, 
     match c {
         Command::Pick { index } => mark_picked(&app, &sh, index), // huy hiệu "Đã chọn" rồi ẩn
         Command::Choose { .. } => set_cards(&app, &sh, vec![], 0),
+        Command::Ocr => mark_ocr(&app, &sh),
+        Command::Reset => {
+            sh.ui.lock().unwrap().ocr_until = 0;
+            emit_status(&app, &sh);
+        }
         _ => {}
     }
     Ok(())
@@ -467,9 +534,48 @@ fn engine_down(app: &AppHandle, sh: &Shared) -> String {
     msg
 }
 
+/// Hình tròn chuyển màu lam trong lúc OCR (tối đa OCR_BUSY; xoá sớm khi có thẻ / tip lỗi).
+fn mark_ocr(app: &AppHandle, sh: &Shared) {
+    sh.ui.lock().unwrap().ocr_until = now_ms() + OCR_BUSY.as_millis() as u64;
+    emit_status(app, sh);
+}
+
+/// Bấm thẻ lõi trong cửa sổ "cards": ghi nhận Chọn qua engine rồi gửi ĐÚNG phím 1..3 cho game
+/// (game đang giữ focus; màn chọn lõi của game chọn cùng thẻ). Không có đề xuất lõi đang chờ (hoặc đã chọn
+/// rồi) -> không gửi gì, không báo lỗi.
+#[tauri::command]
+fn pick_card(index: u32, app: AppHandle, sh: State<'_, S>) -> Result<(), String> {
+    let (pending, n) = {
+        let u = sh.ui.lock().unwrap();
+        (!u.cards.is_empty() && u.picked.is_none(), u.cards.len())
+    };
+    if sh.quitting.load(Relaxed) || !pending || !pick::valid_index(index, n) {
+        log(&format!("[UI] bỏ qua bấm thẻ {index}: không có đề xuất lõi đang chờ"));
+        return Ok(());
+    }
+    let c = bridge::command("pick", Some(&index.to_string()))?;
+    log(&format!("[UI] bấm thẻ {index} -> Command::Pick"));
+    if !sh.send(c) {
+        return Err(engine_down(&app, &sh));
+    }
+    mark_picked(&app, &sh, index);
+    // Chỉ gửi phím khi game đang giữ focus và không đang thoát (không gõ vào cửa sổ khác).
+    if sh.quitting.load(Relaxed) || !win::foreground_is_game() {
+        log(&format!("[UI] không gửi phím {index}: cửa sổ tiền cảnh không phải game"));
+        return Ok(());
+    }
+    let Some(vk) = pick::vk(index) else { return Ok(()) };
+    sh.pick_sent.store(now_ms(), Relaxed); // poll bỏ qua phím này SUPPRESS_MS -> không ghi nhận hai lần
+    if !win::tap_key(vk) {
+        log(&format!("[UI] SendInput VK {vk:#x} bị Windows từ chối một phần"));
+    }
+    Ok(())
+}
+
 /// "Đổi lõi": chờ ~350 ms (hiệu ứng đổi thẻ của game) rồi mới OCR lại. Không bấm gì trong game.
 #[tauri::command]
-fn reroll_ocr(sh: State<'_, S>) {
+fn reroll_ocr(app: AppHandle, sh: State<'_, S>) {
+    mark_ocr(&app, &sh);
     let sh = sh.inner().clone();
     log("[UI] đổi lõi: OCR lại sau 350 ms");
     let _ = std::thread::Builder::new().name("reroll-ocr".into()).spawn(move || {
@@ -487,6 +593,19 @@ fn adjust_alpha(delta: f32, app: AppHandle, sh: State<'_, S>) {
         u.cfg.bg_alpha = u.cfg.bg_alpha.clamp(0.10, 1.0);
         u.cfg.clone()
     };
+    cfg.save();
+    emit_status(&app, &sh);
+}
+
+/// Nút "Lịch sử" (TOGGLE): bật = log hiện các tip gần đây; tắt = chỉ tip đang đọc. Lưu overlay_config.json.
+#[tauri::command]
+fn set_history(on: bool, app: AppHandle, sh: State<'_, S>) {
+    let cfg = {
+        let mut u = sh.ui.lock().unwrap();
+        u.cfg.show_history = on;
+        u.cfg.clone()
+    };
+    log(&format!("[UI] lịch sử tip: {}", if on { "bật" } else { "tắt" }));
     cfg.save();
     emit_status(&app, &sh);
 }
@@ -511,6 +630,13 @@ fn toggle_collapse(app: AppHandle, sh: State<'_, S>) {
 fn tts_test(app: AppHandle, sh: State<'_, S>) -> Result<(), String> {
     log("[UI] thử giọng");
     if sh.send(Command::TtsTest) {
+        {
+            let mut u = sh.ui.lock().unwrap();
+            if u.tts_on {
+                u.speak_until = u.speak_until.max(now_ms()) + TTS_TEST_MS;
+            }
+        }
+        emit_status(&app, &sh);
         Ok(())
     } else {
         Err(engine_down(&app, &sh))
@@ -532,7 +658,7 @@ fn quit_app(app: AppHandle) {
 /// Header báo kích thước nội dung (px CSS) -> cửa sổ vừa khít (vùng chặn chuột = đúng vùng nhìn thấy).
 #[tauri::command]
 fn fit_header(window: WebviewWindow, w: f64, h: f64, app: AppHandle, sh: State<'_, S>) {
-    let (w, h) = (w.clamp(40.0, 2000.0), h.clamp(16.0, 400.0));
+    let (w, h) = (w.clamp(16.0, 2000.0), h.clamp(16.0, 400.0));
     let sc = window.current_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or_else(|| window.scale_factor().unwrap_or(1.0));
     let _ = window.set_size(PhysicalSize::new((w * sc).round() as u32, (h * sc).round() as u32));
     sh.ui.lock().unwrap().header_css = (w, h);
@@ -608,7 +734,7 @@ fn create_windows(app: &AppHandle, sh: &S) -> Result<(), String> {
 
     // cùng args cho mọi webview (WebView2 bắt buộc khi dùng chung một môi trường)
     let e = |x: tauri::Error| x.to_string();
-    let header = make_window(app, "header", "header.html", 560.0, 44.0, &args).map_err(e)?;
+    let header = make_window(app, "header", "header.html", ORB, ORB, &args).map_err(e)?;
     let logw = make_window(app, "log", "log.html", cfg.log_width as f64, 40.0, &args).map_err(e)?;
     let cards = make_window(app, "cards", "cards.html", 900.0, 120.0, &args).map_err(e)?;
     let (hh, hl, hc) = (hwnd_of(&header), hwnd_of(&logw), hwnd_of(&cards));
@@ -626,7 +752,8 @@ fn create_windows(app: &AppHandle, sh: &S) -> Result<(), String> {
         win::ensure_styles(h);
         win::subclass_noactivate(h, n);
     }
-    // (3) log + thẻ lõi luôn xuyên chuột; header xuyên chuột chỉ ở chế độ giữ-Ctrl
+    // (3) log luôn xuyên chuột; thẻ lõi bắt đầu xuyên chuột (đang ẩn) và nhận chuột khi dải thẻ hiện;
+    //     header xuyên chuột chỉ ở chế độ giữ-Ctrl
     logw.set_ignore_cursor_events(true).map_err(e)?;
     cards.set_ignore_cursor_events(true).map_err(e)?;
     header.set_ignore_cursor_events(cfg.header_requires_ctrl).map_err(e)?;
@@ -828,6 +955,10 @@ fn setup(app: &mut tauri::App, sh: S) -> Result<(), Box<dyn std::error::Error>> 
         std::thread::Builder::new().name("ctrl-poll".into()).spawn(move || ctrl_poll(h5, sh5))?;
         log("[WIN] header_requires_ctrl: header xuyên chuột, giữ Ctrl trên header để bấm");
     }
+
+    // poll phím 1/2/3 khi dải thẻ hiện (chỉ hoạt động lúc đó): không hook, 0 CPU khi thẻ ẩn
+    let (h6, sh6) = (app.handle().clone(), sh.clone());
+    std::thread::Builder::new().name("card-key-poll".into()).spawn(move || card_key_poll(h6, sh6))?;
     Ok(())
 }
 
@@ -835,8 +966,9 @@ fn demo(app: AppHandle, sh: S) {
     std::thread::sleep(Duration::from_millis(1500));
     log("[DEMO] LOL_COACH_DEMO=1: phát tip + thẻ lõi mẫu");
     let part = |t: &str, k: Option<&str>| serde_json::json!({"text": t, "kind": k});
+    // say=true: hiện ở chế độ "chỉ tip đang đọc" (demo không qua engine nên không phát tiếng)
     let tip = serde_json::json!({"type": "tip", "text": "Mua Giáp Gai trước khi Rồng xuất hiện, Jinx đang dùng Tốc Biến",
-        "category": "general", "priority": "high", "say": false,
+        "category": "general", "priority": "high", "say": true,
         "parts": [part("Mua ", None), part("Giáp Gai", Some("item")), part(" trước khi ", None), part("Rồng", Some("objective")),
                   part(" xuất hiện, ", None), part("Jinx", Some("champion")), part(" đang dùng ", None), part("Tốc Biến", Some("spell"))]});
     demo_event(&app, &sh, tip);
@@ -870,12 +1002,14 @@ fn guard(app: &AppHandle, sh: &Shared) {
             log(&format!("[WIN] {label}: ex-style bị ghi đè, thêm lại TOOLWINDOW|NOACTIVATE"));
         }
     }
-    for (label, slot) in [("log", &sh.hwnd_log), ("cards", &sh.hwnd_cards)] {
+    // log LUÔN xuyên chuột; cards nhận chuột khi dải thẻ hiện (bấm thẻ), còn lại xuyên chuột
+    let cards_off = sh.ui.lock().unwrap().cards.is_empty();
+    for (label, slot, click_through) in [("log", &sh.hwnd_log, true), ("cards", &sh.hwnd_cards, cards_off)] {
         let h = slot.load(Relaxed);
-        if win::alive(h) && !win::is_click_through(h) {
-            log(&format!("[WIN] {label}: mất xuyên chuột, đặt lại"));
+        if win::alive(h) && win::is_click_through(h) != click_through {
+            log(&format!("[WIN] {label}: đặt lại xuyên chuột = {click_through}"));
             if let Some(w) = app.get_webview_window(label) {
-                let _ = w.set_ignore_cursor_events(true);
+                let _ = w.set_ignore_cursor_events(click_through);
             }
         }
     }
@@ -901,6 +1035,41 @@ fn ctrl_poll(app: AppHandle, sh: S) {
             win::ensure_styles(sh2.hwnd_header.load(Relaxed));
         });
         emit_status(&app, &sh);
+    }
+}
+
+/// Bắt phím 1/2/3 (hàng số + numpad) khi dải thẻ đang hiện: thăm dò 20 lần/s, KHÔNG hook.
+/// So cạnh lên để mỗi lần nhấn chỉ ghi nhận một lần; bỏ qua SUPPRESS_MS sau SendInput của `pick_card`.
+fn card_key_poll(app: AppHandle, sh: S) {
+    let mut prev = [false; 3];
+    while !sh.quitting.load(Relaxed) {
+        std::thread::sleep(Duration::from_millis(50));
+        let pending = {
+            let u = sh.ui.lock().unwrap();
+            !u.cards.is_empty() && u.picked.is_none()
+        };
+        if !pending {
+            prev = [false; 3];
+            continue;
+        }
+        let down = [0, 1, 2].map(|i| win::key_down(pick::VK_MAIN[i]) || win::key_down(pick::VK_NUMPAD[i]));
+        let pressed = pick::edge(prev, down);
+        prev = down; // cập nhật cả khi bị chặn: thả phím không sinh cạnh giả
+        let Some(index) = pressed else { continue };
+        if pick::suppressed(now_ms(), sh.pick_sent.load(Relaxed), pick::SUPPRESS_MS) {
+            continue;
+        }
+        let still = {
+            let u = sh.ui.lock().unwrap();
+            !u.cards.is_empty() && u.picked.is_none() && pick::valid_index(index, u.cards.len())
+        };
+        if !still {
+            continue;
+        }
+        log(&format!("[UI] phím {index} -> Command::Pick"));
+        if sh.send(Command::Pick { index }) {
+            mark_picked(&app, &sh, index);
+        }
     }
 }
 
@@ -966,7 +1135,7 @@ fn main() {
             tips: VecDeque::with_capacity(MAX_TIPS),
             next_id: 0,
             cfg,
-            header_css: (560.0, 44.0),
+            header_css: (ORB, ORB),
             log_css: (0.0, 0.0),
             log_want: false,
             cards_css: (0.0, 0.0),
@@ -976,12 +1145,16 @@ fn main() {
             cards_level: 0,
             picked: None,
             cards_gen: 0,
+            speak_until: 0,
+            ocr_until: 0,
+            tts_on: false,
         }),
         gen: AtomicU64::new(0),
         hwnd_header: AtomicIsize::new(0),
         hwnd_log: AtomicIsize::new(0),
         hwnd_cards: AtomicIsize::new(0),
         quitting: AtomicBool::new(false),
+        pick_sent: AtomicU64::new(0),
         recovering: AtomicBool::new(false),
         budgets: Mutex::new(RecoverBudgets {
             renderer: [recover::Budget::renderer(), recover::Budget::renderer(), recover::Budget::renderer()],
@@ -996,10 +1169,12 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             snapshot,
             engine_cmd,
+            pick_card,
             tts_test,
             reroll_ocr,
             adjust_alpha,
             toggle_collapse,
+            set_history,
             restart_engine,
             quit_app,
             fit_header,

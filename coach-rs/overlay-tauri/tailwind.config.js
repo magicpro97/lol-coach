@@ -21,7 +21,10 @@ export default {
         },
       },
       fontFamily: {
+        // thẻ lõi (giữ như cũ)
         ui: ['"Segoe UI Variable Text"', '"Segoe UI"', "Tahoma", "sans-serif"],
+        // hình tròn/menu/log: SF Pro nếu có, không thì phông hệ thống (Windows: Segoe UI Variable)
+        sys: ['"SF Pro Text"', "system-ui", '"Segoe UI Variable Text"', '"Segoe UI"', "sans-serif"],
         mono: ['"Cascadia Mono"', "Consolas", "monospace"],
       },
     },

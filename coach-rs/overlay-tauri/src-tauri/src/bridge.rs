@@ -6,8 +6,8 @@
 //! * [`EngineEvent`] -> [`Action`] mà main.rs áp lên cửa sổ, với payload đúng kiểu TS trong `src/api.ts`
 //!   (`Tip`, `Status`, `CardsPayload`/`AugmentCardData`).
 //!
-//! TTS: tip `say=true` ĐÃ được engine đọc (lc-tts Piper vi-VN, qua trait `Speaker`). [`Action::Tip`] cố ý không
-//! mang cờ `say` -> overlay không có đường nào đọc lại.
+//! TTS: tip `say=true` ĐÃ được engine đọc (lc-tts Piper vi-VN, qua trait `Speaker`). [`Action::Tip`] mang cờ
+//! `say` CHỈ để hiển thị (chế độ "chỉ tip đang đọc" + hình tròn màu lam); overlay không có đường nào đọc lại.
 use std::sync::Arc;
 
 use lol_coach::{AugmentCard, Command, EngineEvent, Part};
@@ -27,6 +27,17 @@ pub struct TipOut {
     pub category: String,
     pub high: bool,
     pub error: bool,
+    /// engine đã đưa tip này cho TTS (say=true). Chỉ hiển thị.
+    pub spoken: bool,
+    /// ước lượng lúc đọc xong (ms epoch; 0 = không đọc). lc-tts không báo hết câu nên ước theo độ dài câu
+    /// và hàng đợi (các câu đọc nối tiếp nhau) — xem [`speak_ms`].
+    pub speak_end: u64,
+}
+
+/// Ước lượng thời gian đọc một câu tiếng Việt (Piper vi-VN, tốc độ mặc định ~13 ký tự/s) + độ trễ tổng hợp.
+pub fn speak_ms(text: &str) -> u64 {
+    let n = text.chars().filter(|c| !c.is_whitespace()).count() as u64;
+    (700 + n * 75).clamp(1200, 15_000)
 }
 
 /// `Status` trong api.ts.
@@ -51,6 +62,12 @@ pub struct StatusOut {
     pub cards_n: usize,
     pub aug_card_w: f32,
     pub aug_gap: f32,
+    /// nút "Lịch sử": true = hiện các tip gần đây; false = chỉ tip đang đọc (lưu overlay_config.json)
+    pub show_history: bool,
+    /// hình tròn màu lam tới mốc này (ms epoch): đang OCR hoặc đang đọc TTS (ước lượng); 0 = rảnh
+    pub busy_until: u64,
+    /// TTS đang bật (false: chế độ "chỉ tip đang đọc" hiện tip mới nhất thay vì tip được đọc)
+    pub tts: bool,
 }
 
 /// `CardsPayload` trong api.ts. `picked` = thẻ người chơi vừa xác nhận (1-based) -> huy hiệu "Đã chọn".
@@ -64,7 +81,8 @@ pub struct CardsOut {
 /// Việc overlay làm với một sự kiện engine.
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    Tip { text: String, parts: Vec<Part>, category: String, high: bool, error: bool },
+    /// `say`: engine đã đọc tip này (chỉ để hiển thị)
+    Tip { text: String, parts: Vec<Part>, category: String, high: bool, error: bool, say: bool },
     Cards { level: u32, cards: Vec<AugmentCard> },
     HideCards,
     Status { paused: bool, in_game: bool },
@@ -78,19 +96,20 @@ pub fn action(ev: EngineEvent) -> Action {
             category: t.category.as_str().to_string(),
             high: t.priority == lc_core::Priority::High,
             error: false,
+            say: t.say,
             parts: t.parts,
             text: t.text,
         },
         EngineEvent::Augments { level, cards } => Action::Cards { level: level.clamp(0, 99) as u32, cards: normalize_cards(cards) },
         EngineEvent::AugmentsHide => Action::HideCards,
         EngineEvent::Status { paused, in_game } => Action::Status { paused, in_game },
-        EngineEvent::Error { text } => Action::Tip { text: format!("[LỖI] {text}"), parts: vec![], category: "error".into(), high: false, error: true },
+        EngineEvent::Error { text } => Action::Tip { text: format!("[LỖI] {text}"), parts: vec![], category: "error".into(), high: false, error: true, say: false },
         EngineEvent::Exit => Action::Exit,
     }
 }
 
-/// Lệnh từ giao diện -> Command. Chỉ các lệnh này (OCR chỉ khi người dùng bấm nút; không có lệnh nào bấm/gõ
-/// vào game).
+/// Lệnh từ giao diện -> Command. Chỉ các lệnh này (OCR chỉ khi người dùng bấm nút; bản thân Command không
+/// bấm/gõ vào game — phím 1..3 do main.rs `pick_card` gửi riêng sau `Pick`).
 pub fn command(cmd: &str, which: Option<&str>) -> Result<Command, String> {
     let card = || match which.map(str::trim) {
         Some(w @ ("1" | "2" | "3")) => Ok(w),
@@ -189,7 +208,20 @@ mod tests {
             cards_n: 3,
             aug_card_w: 0.2,
             aug_gap: 0.05,
+            show_history: false,
+            busy_until: 0,
+            tts: true,
         }
+    }
+
+    #[test]
+    fn speak_estimate_is_bounded_and_monotonic() {
+        assert_eq!(speak_ms(""), 1200);
+        let short = speak_ms("Rồng sắp lên");
+        let long = speak_ms("Rồng sắp lên, về giữ mục tiêu và mua Giáp Gai trước khi giao tranh");
+        assert!(short < long, "{short} {long}");
+        assert!(long <= 15_000);
+        assert_eq!(speak_ms(&"a".repeat(10_000)), 15_000);
     }
 
     /// Speaker giả: ghi lại câu sẽ đọc.
@@ -235,9 +267,10 @@ mod tests {
             ttl: Some(8.0),
             parts: vec![Part { text: "Mua ".into(), kind: None }, Part { text: "Giáp Gai".into(), kind: Some(SpanKind::Item) }],
         });
-        let Action::Tip { text, parts, category, high, error } = action(ev) else { panic!("không phải tip") };
-        assert_eq!((category.as_str(), high, error), ("objective_timer", true, false));
-        let t = TipOut { id: 1, when: "12:00:00".into(), ts: 1, text, parts, category, high, error };
+        let Action::Tip { text, parts, category, high, error, say } = action(ev) else { panic!("không phải tip") };
+        assert_eq!((category.as_str(), high, error, say), ("objective_timer", true, false, true));
+        let speak_end = 1 + speak_ms(&text);
+        let t = TipOut { id: 1, when: "12:00:00".into(), ts: 1, text, parts, category, high, error, spoken: say, speak_end };
         let v = serde_json::to_value(&t).unwrap();
         assert_eq!(keys(&v), ts_fields("Tip"));
         assert_eq!(keys(&v["parts"][0]), ts_fields("Part"));
@@ -312,7 +345,7 @@ mod tests {
         while action(next(&eng.event_rx)) != Action::Exit {}
     }
 
-    /// Tip say=true: engine đọc ĐÚNG một lần (Speaker); overlay chỉ hiển thị (Action::Tip không có `say`).
+    /// Tip say=true: engine đọc ĐÚNG một lần (Speaker); overlay chỉ hiển thị (`say` trong Action::Tip chỉ để vẽ, không đọc lại).
     #[test]
     fn spoken_tip_is_spoken_once_by_engine() {
         let rec = Rec::default();
@@ -326,7 +359,7 @@ mod tests {
         let ev = rx.try_recv().unwrap();
         let EngineEvent::Tip(ref out) = ev else { panic!("{ev:?}") };
         assert!(out.say);
-        assert!(matches!(action(ev), Action::Tip { high: true, .. }));
+        assert!(matches!(action(ev), Action::Tip { high: true, say: true, .. }));
         assert_eq!(*rec.0.lock().unwrap(), ["Rồng sắp lên, về giữ mục tiêu"]);
     }
 }

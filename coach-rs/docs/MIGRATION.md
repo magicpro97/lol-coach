@@ -28,7 +28,7 @@ low priority. Write code only, and leave the note "chưa biên dịch" ("not com
 report. Batch every compile and test into one run that the owner starts after closing the game:
 
 ```sh
-cd C:/Users/xuanc/lol-coach/coach-rs
+cd F:/2026/lol-coach/coach-rs
 unset CARGO_TARGET_DIR
 cargo check --workspace --all-targets
 cargo test --workspace                       # non-ignored tests (fixtures, FTS5, ISO log, vi-VN voice, ...)

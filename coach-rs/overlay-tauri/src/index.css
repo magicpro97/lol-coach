@@ -3,9 +3,34 @@
 @tailwind utilities;
 
 /*
+ * HUD trong game, kiểu Apple (docs/design-reference-apple.md): nền tối trung tính, MỘT màu nhấn Action Blue
+ * (#0066cc nền nút / #2997ff chữ trên nền tối), chrome lùi lại: không gradient trang trí, không bóng đổ trên chrome.
+ * Thang khoảng cách cố định 4/8 px. Một hệ bo góc: hình tròn 50 %, panel 8 px, nút bên trong 6 px (đồng tâm: 8 - 2).
+ * Trục dọc chung: cạnh trái hình tròn = cạnh trái log; chữ log bắt đầu ở 14 px = tâm hình tròn 28 px
+ * (8 padding + 2 vạch "đang đọc" + 4). Viền hairline vẽ bằng outline (không chiếm chỗ) để trục không lệch 1 px.
+ *
  * HIỆU NĂNG: không backdrop-filter, không filter: blur, không animation lặp, không will-change thường trực.
- * "Kính mờ" Hextech = gradient bán trong suốt + viền vàng + highlight trong (inset) — chỉ vẽ lại khi DOM đổi.
+ * Chỉ chuyển trạng thái ngắn (<= 200 ms) khi DOM đổi.
  */
+
+:root {
+  --a: 0.78; /* độ đục nền panel (nút Nền −/+), ghi đè bằng style inline */
+  --ink: #f5f5f7;
+  --ink-2: rgba(235, 235, 245, 0.64);
+  --ink-3: rgba(235, 235, 245, 0.44);
+  --surface: 28, 28, 30; /* #1c1c1e */
+  --hairline: rgba(255, 255, 255, 0.1);
+  --accent: #2997ff;
+  --accent-fill: #0066cc;
+  /* trạng thái hình tròn (màu hệ thống tối, giảm bão hoà nhẹ để không chói trên cảnh game) */
+  --st-idle: #8e8e93;
+  --st-coach: #32c25a;
+  --st-paused: #f2c230;
+  --st-error: #f2564b;
+  --st-busy: var(--accent);
+  /* bóng chữ: chỉ cho CHỮ (đọc rõ trên cảnh game khi nền trong), không cho khối */
+  --text-halo: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 1px rgba(0, 0, 0, 0.9);
+}
 
 html,
 body {
@@ -17,6 +42,7 @@ body {
   -webkit-user-select: none;
   cursor: default;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 #root {
@@ -25,51 +51,159 @@ body {
 }
 
 @layer components {
-  .hx-panel {
-    --a: 0.78;
-    position: relative;
-    border-radius: 10px;
-    border: 1px solid rgba(200, 170, 110, 0.55);
-    background:
-      linear-gradient(180deg, rgba(240, 230, 210, 0.07) 0%, rgba(240, 230, 210, 0) 38%),
-      linear-gradient(160deg, rgba(9, 20, 40, var(--a)) 0%, rgba(1, 10, 19, var(--a)) 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(240, 230, 210, 0.12),
-      inset 0 0 0 1px rgba(1, 10, 19, 0.55);
+  /* ---------------------------------------------------------------- header: hình tròn + menu cùng hàng */
+  .hdr {
+    display: flex;
+    align-items: center; /* tâm hình tròn = tâm hàng menu */
+    gap: 8px;
+    letter-spacing: -0.01em;
   }
 
-  /* đường kẻ vàng mảnh phía dưới header (tĩnh) */
-  .hx-rule {
-    height: 1px;
-    background: linear-gradient(90deg, rgba(200, 170, 110, 0) 0%, rgba(200, 170, 110, 0.7) 50%, rgba(200, 170, 110, 0) 100%);
+  .orb {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    /* viền tối 2 px: tách hình tròn khỏi cảnh game sáng; viền là chrome, không phải bóng */
+    border: 2px solid rgba(18, 18, 20, 0.78);
+    background-color: var(--st-idle);
+    cursor: grab;
+    transition:
+      background-color 160ms ease,
+      border-color 120ms ease;
+  }
+  .orb:hover {
+    border-color: rgba(245, 245, 247, 0.72);
+  }
+  .orb:active {
+    cursor: grabbing;
+  }
+  .orb[aria-expanded="true"] {
+    border-color: var(--ink);
+  }
+  .orb-idle { background-color: var(--st-idle); }
+  .orb-coach { background-color: var(--st-coach); }
+  .orb-paused { background-color: var(--st-paused); }
+  .orb-error { background-color: var(--st-error); }
+  .orb-busy { background-color: var(--st-busy); }
+
+  .panel {
+    box-sizing: border-box;
+    border-radius: 8px;
+    outline: 1px solid var(--hairline);
+    outline-offset: -1px;
+    background-color: rgba(var(--surface), var(--a));
+    color: var(--ink);
   }
 
-  .hx-btn {
-    @apply inline-flex items-center justify-center gap-1 rounded-md px-2 h-[26px] text-[13px] font-semibold leading-none;
-    color: #f0e6d2;
-    border: 1px solid rgba(200, 170, 110, 0.45);
-    background: linear-gradient(180deg, rgba(30, 40, 45, 0.9) 0%, rgba(10, 20, 30, 0.9) 100%);
-    transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
-  }
-  .hx-btn:hover {
-    border-color: #c8aa6e;
-    color: #fff;
-  }
-  .hx-btn:active {
-    background: linear-gradient(180deg, rgba(10, 20, 30, 0.95) 0%, rgba(30, 40, 45, 0.95) 100%);
-  }
-  .hx-btn.primary {
-    border-color: rgba(10, 200, 185, 0.65);
-    color: #cdfaf6;
-  }
-  .hx-btn.icon {
-    @apply px-0 w-[26px] text-[15px];
+  .menu {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px; /* = hình tròn: cửa sổ không cao thêm khi mở menu */
+    padding: 0 2px;
+    white-space: nowrap;
+    animation: menu-in 140ms ease-out 1 both;
   }
 
-  .tip-line {
-    text-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.95),
-      0 0 1px rgba(0, 0, 0, 0.9);
+  .mlabel {
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 24px;
+    color: var(--ink-2);
+  }
+  .mval {
+    min-width: 32px;
+    font-size: 12px;
+    line-height: 24px;
+    text-align: center;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .msep {
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
+    background: var(--hairline);
+  }
+
+  .mbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .mbtn:hover { background-color: rgba(255, 255, 255, 0.1); }
+  .mbtn:active { background-color: rgba(255, 255, 255, 0.16); }
+  .mbtn.primary { background-color: var(--accent-fill); color: #fff; }
+  .mbtn.primary:hover { background-color: #0071e3; }
+  .mbtn.primary:active { background-color: #005bb5; }
+  .mbtn.num {
+    width: 24px;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .mbtn.toggle[aria-pressed="true"] {
+    color: var(--accent);
+    background-color: rgba(41, 151, 255, 0.16);
+  }
+  .mbtn.danger { color: var(--st-error); }
+  .mbtn.quiet { color: var(--ink-2); }
+
+  /* ---------------------------------------------------------------- log */
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px 8px 8px;
+    transition: opacity 200ms ease;
+  }
+
+  .tip-row {
+    display: flex;
+    align-items: baseline; /* giờ + chữ tip cùng đường chân chữ */
+    gap: 8px;
+    /* vạch 2 px luôn chiếm chỗ (trong suốt khi không đọc) -> chữ mọi dòng đứng cùng trục: 8 + 2 + 4 = 14 px */
+    border-left: 2px solid transparent;
+    padding-left: 4px;
+    color: var(--ink);
+    text-shadow: var(--text-halo);
+  }
+  .tip-row.playing { border-left-color: var(--accent); }
+  .tip-row.old { color: rgba(245, 245, 247, 0.78); }
+  .tip-row.tone-high { color: #ffb340; }
+  .tip-row.tone-error { color: #ff7a70; }
+  .tip-row.tone-mayhem { color: #d4a8ff; }
+  .tip-row.tone-system { color: var(--ink-2); }
+
+  .tip-time {
+    flex: none;
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .tip-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-tip, 18px);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
   }
 
   /* mỗi tip tối đa 3 dòng -> chiều cao log có giới hạn */
@@ -83,13 +217,58 @@ body {
   .ent {
     font-weight: 700;
     font-size: var(--fs-entity, 21px);
+    line-height: 1; /* thực thể to hơn không đẩy giãn dòng */
   }
-  .ent-item { color: #ffd700; }
-  .ent-champion { color: #58d6ff; }
-  .ent-objective { color: #ff5c7a; }
-  .ent-spell { color: #7cff8a; }
+  .ent-item { color: #ffd04d; }
+  .ent-champion { color: #64d2ff; }
+  .ent-objective { color: #ff6f7d; }
+  .ent-spell { color: #6fe08c; }
 
-  /* hiệu ứng xuất hiện MỘT LẦN cho tip mới (180 ms rồi dừng hẳn) */
+  .tip-out { opacity: 0; }
+
+  /* ---------------------------------------------------------------- thẻ lõi: cùng hệ Apple với header/log */
+  .aug {
+    box-sizing: border-box;
+    position: relative;
+    cursor: pointer;
+    border: 1px solid var(--hairline);
+    background-color: rgba(var(--surface), var(--a));
+    color: var(--ink);
+    /* halo chỉ cho CHỮ, không cho khối: đọc rõ trên cảnh game */
+    text-shadow: var(--text-halo);
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+  .aug:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    background-color: rgba(var(--surface), 0.94);
+  }
+  .aug:active {
+    border-color: rgba(255, 255, 255, 0.3);
+    background-color: rgb(var(--surface));
+  }
+
+  /* gợi ý phím 1/2/3: keycap nhỏ, không bóng đổ */
+  .aug-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: calc(var(--u) * 1.6);
+    height: calc(var(--u) * 1.6);
+    padding: 0 calc(var(--u) * 0.25);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    color: var(--ink-3);
+    font-size: calc(var(--u) * 1.0);
+    font-variant-numeric: tabular-nums;
+  }
+  .aug:hover .aug-key {
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--ink-2);
+  }
+
+  /* hiệu ứng xuất hiện MỘT LẦN cho tip/bộ thẻ mới (180 ms rồi dừng hẳn) */
   .tip-enter {
     animation: tip-in 180ms ease-out 1 both;
   }
@@ -106,8 +285,26 @@ body {
   }
 }
 
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tip-enter {
+  .tip-enter,
+  .menu {
     animation: none;
+  }
+  .orb,
+  .mbtn,
+  .log,
+  .aug {
+    transition: none;
   }
 }

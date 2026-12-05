@@ -1,5 +1,7 @@
 //! Phần Win32 của overlay Tauri. KHÔNG có hook chuột (không WH_MOUSE_LL, không SetWindowsHookEx),
-//! không SendInput, không chụp màn hình. Chỉ thao tác trên chính cửa sổ của mình:
+//! không chụp màn hình. SendInput CHỈ dùng đúng một lần nhấn/nhả phím 1..3 khi người chơi bấm thẻ lõi
+//! (xem main.rs `pick_card`) — không gõ chữ, không modifier, không phím nào khác. Còn lại chỉ thao tác trên
+//! chính cửa sổ của mình:
 //!
 //! * chống capture: SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE), fallback WDA_MONITOR (có log),
 //!   áp TRƯỚC lần hiện đầu tiên và kiểm lại mỗi 2 s (main.rs);
@@ -7,15 +9,21 @@
 //!   tự thêm lại nếu tao ghi đè ex-style;
 //! * hiện/ẩn bằng ShowWindow(SW_SHOWNOACTIVATE / SW_HIDE) trực tiếp (window.show() của tao kích hoạt cửa sổ);
 //! * subclass WM_MOUSEACTIVATE -> MA_NOACTIVATE cho header (chặn kích hoạt khi bấm).
-use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::System::Threading::{
+    CreateMutexW, GetCurrentProcess, OpenProcess, QueryFullProcessImageNameW, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS,
+    PROCESS_QUERY_LIMITED_INFORMATION,
+};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_LBUTTON,
+};
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetCursorPos, GetWindowDisplayAffinity, GetWindowLongPtrW, GetWindowRect, IsWindow, IsWindowVisible, SetWindowDisplayAffinity,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SW_HIDE, SW_SHOWNOACTIVATE, WDA_EXCLUDEFROMCAPTURE, WDA_MONITOR, WM_MOUSEACTIVATE, WS_EX_APPWINDOW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowDisplayAffinity, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsWindow, IsWindowVisible, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    GWL_EXSTYLE, HWND_TOPMOST, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE,
+    WDA_EXCLUDEFROMCAPTURE, WDA_MONITOR, WM_MOUSEACTIVATE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use crate::log;
@@ -176,6 +184,64 @@ pub fn overlay_rs_running() -> bool {
 
 pub fn lbutton_down() -> bool {
     unsafe { GetAsyncKeyState(VK_LBUTTON as i32) < 0 }
+}
+
+/// Phím vật lý đang được giữ? Chỉ đọc trạng thái khi được gọi (không hook, không nuốt phím).
+pub fn key_down(vk: u16) -> bool {
+    unsafe { GetAsyncKeyState(vk as i32) < 0 }
+}
+
+/// Gửi đúng MỘT lần nhấn + nhả `vk`: không modifier, không phím nào khác. false = Windows nhận thiếu sự kiện.
+pub fn tap_key(vk: u16) -> bool {
+    let key = |dw_flags: u32| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: dw_flags, time: 0, dwExtraInfo: 0 } },
+    };
+    let seq = [key(0), key(KEYEVENTF_KEYUP)];
+    unsafe { SendInput(seq.len() as u32, seq.as_ptr(), std::mem::size_of::<INPUT>() as i32) == seq.len() as u32 }
+}
+
+fn foreground_process_name() -> Option<String> {
+    unsafe {
+        let w = GetForegroundWindow();
+        if w.is_null() {
+            return None;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(w, &mut pid);
+        if pid == 0 {
+            return None;
+        }
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if p.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut n = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(p, 0, buf.as_mut_ptr(), &mut n);
+        CloseHandle(p);
+        (ok != 0).then(|| String::from_utf16_lossy(&buf[..(n as usize).min(buf.len())]))
+    }
+}
+
+fn foreground_class() -> Option<String> {
+    unsafe {
+        let w = GetForegroundWindow();
+        if w.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 256];
+        let n = GetClassNameW(w, buf.as_mut_ptr(), buf.len() as i32);
+        (n > 0).then(|| String::from_utf16_lossy(&buf[..n as usize]))
+    }
+}
+
+/// Cửa sổ tiền cảnh thuộc game? Chỉ dùng để quyết định có gửi phím 1/2/3 (không gửi vào cửa sổ khác).
+pub fn foreground_is_game() -> bool {
+    let proc_game = foreground_process_name()
+        .and_then(|p| p.rsplit(|c| c == '\\' || c == '/').next().map(str::to_string))
+        .is_some_and(|n| n.eq_ignore_ascii_case("League of Legends.exe"));
+    proc_game || foreground_class().is_some_and(|c| c.starts_with("RiotWindowClass"))
 }
 
 /// Gắn CHÍNH tiến trình overlay vào một Job object JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: mọi tiến trình con tạo
