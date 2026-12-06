@@ -23,6 +23,9 @@ except ImportError:
 API_URL = "https://127.0.0.1:2999/liveclientdata/allgamedata"
 LOG_DIR = Path.home() / "lol_coach_logs"
 POLL_SEC = 5
+# ponytail: in-game API answers in 21ms measured, so 2s poll costs ~1% of a core
+# and halves detection delay (5s -> 2s); 5s stays for lobby, where LCU is polled instead
+POLL_IN_GAME_SEC = 2
 VOICE = "vi-VN-HoaiMyNeural"  # HoaiMy (nu) hoac NamMinh (nam)
 # ponytail: PATH co the tro vao ban edge-tts cu (handshake 403 -> mp3 0 byte); uu tien ban uv tool moi
 _TTS_BIN = Path.home() / ".local" / "bin" / "edge-tts.exe"
@@ -185,7 +188,7 @@ _SSL_CTX = ssl.create_default_context()
 _SSL_CTX.check_hostname = False
 _SSL_CTX.verify_mode = ssl.CERT_NONE
 
-_TTS_QUEUE: queue.Queue[str] = queue.Queue(maxsize=2)
+_TTS_QUEUE: queue.Queue[tuple[float, str]] = queue.Queue(maxsize=2)
 _TTS_STARTED = False
 # ponytail: edge-tts is a cloud call (1.5-13s, retries, 403 handshakes); local VieNeu
 # daemon answers in ~1.5s offline. Edge stays as fallback when the venv is absent.
@@ -197,7 +200,7 @@ def _start_local_daemon() -> subprocess.Popen | None:
     global _TTS_DAEMON
     if _TTS_DAEMON and _TTS_DAEMON.poll() is None:
         return _TTS_DAEMON
-    here = Path(__file__).resolve().parent
+    here = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
     py = here / ".venv" / "Scripts" / "python.exe"
     if not py.exists():
         print(f"[TTS] khong co venv: {py}", flush=True)
@@ -258,6 +261,7 @@ def _synth_edge(text: str, mp3: Path) -> Path | None:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except subprocess.CalledProcessError as exc:
             last = exc  # rc=1 cung phai retry, khong chi mp3 rong
@@ -271,7 +275,8 @@ def _synth_edge(text: str, mp3: Path) -> Path | None:
 
 def _tts_worker() -> None:
     while True:
-        text = _TTS_QUEUE.get()
+        queued_at, text = _TTS_QUEUE.get()
+        t_synth_start = time.time()
         mp3 = Path(tempfile.gettempdir()) / f"lol_coach_{time.time_ns()}.mp3"
         cached = _TTS_CACHE / (hashlib.sha1(text.encode("utf-8")).hexdigest() + ".wav")
         try:
@@ -279,10 +284,18 @@ def _tts_worker() -> None:
             if not audio:
                 print("[TTS LỖI] không đọc được câu vừa rồi (daemon + edge-tts đều lỗi)", flush=True)
                 continue
+            t_play_start = time.time()
             subprocess.run(
                 ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(audio)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            # ponytail: real end-to-end numbers, no guessing; drop this line once latency is settled
+            print(
+                f"[TTS] wait={t_synth_start - queued_at:.2f}s synth={t_play_start - t_synth_start:.2f}s "
+                f"play={time.time() - t_play_start:.2f}s",
+                flush=True,
             )
         except (OSError, subprocess.CalledProcessError) as exc:
             # ponytail: silent per-callout TTS failure hid a dead engine for a whole session
@@ -294,18 +307,18 @@ def _tts_worker() -> None:
 
 def speak(text: str) -> None:
     global _TTS_STARTED
-    print(f"[COACH] {text}", flush=True)
+    print(f"[COACH] {time.strftime('%H:%M:%S')} {text}", flush=True)
     if not _TTS_STARTED:
         threading.Thread(target=_tts_worker, daemon=True).start()
         _TTS_STARTED = True
     try:
-        _TTS_QUEUE.put_nowait(text)
+        _TTS_QUEUE.put_nowait((time.time(), text))
     except queue.Full:
         # ponytail: drop the oldest callout instead of speaking stale advice 3 fights late;
         # raise maxsize if a role ever needs to hear every line.
         _TTS_QUEUE.get_nowait()
         _TTS_QUEUE.task_done()
-        _TTS_QUEUE.put_nowait(text)
+        _TTS_QUEUE.put_nowait((time.time(), text))
 
 
 def fetch_game_data() -> dict | None:
@@ -2410,7 +2423,7 @@ def main() -> None:
                     last_pick_tip = pick
                     print("[PICK] " + pick, flush=True)
                     speak(pick)
-            keys_ok = _wait_with_keys(coach, POLL_SEC, keys_ok)
+            keys_ok = _wait_with_keys(coach, POLL_IN_GAME_SEC if in_game else POLL_SEC, keys_ok)
     except KeyboardInterrupt:
         if coach.snapshots:
             print("\n=== TỔNG KẾT TRẬN ===\n" + coach.summarize(), flush=True)

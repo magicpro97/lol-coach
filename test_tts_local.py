@@ -31,6 +31,6 @@ c._TTS_QUEUE.queue.clear()
 for line in ("mot", "hai", "ba"):
     c.speak(line)
 assert c._TTS_QUEUE.qsize() == 2, f"queue cap broken: {c._TTS_QUEUE.qsize()}"
-assert list(c._TTS_QUEUE.queue) == ["hai", "ba"], f"oldest not dropped: {list(c._TTS_QUEUE.queue)}"
+assert [t for _, t in c._TTS_QUEUE.queue] == ["hai", "ba"], f"oldest not dropped: {list(c._TTS_QUEUE.queue)}"
 c.speak.__globals__["_TTS_QUEUE"].queue.clear()
 print("PASS queue drops oldest, keeps 2")

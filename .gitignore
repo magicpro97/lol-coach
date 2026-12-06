@@ -2,3 +2,7 @@ coach.out.log
 coach.err.log
 __pycache__/
 .venv/
+LoLCoach.exe
+LoLCoach.spec
+build/
+dist/
