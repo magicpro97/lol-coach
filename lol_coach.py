@@ -54,26 +54,28 @@ JUNGLE_MACRO_LESSONS = [
 # ponytail: objective timers change by patch; tune here, nothing else hardcodes them
 DRAGON_FIRST, DRAGON_RESPAWN, ELDER_RESPAWN = 300.0, 300.0, 360.0
 BARON_FIRST, BARON_RESPAWN = 1200.0, 360.0
-GRUBS_SPAWN, HERALD_SPAWN, SCUTTLE_SPAWN = 480.0, 900.0, 210.0
+GRUBS_SPAWN, HERALD_SPAWN, SCUTTLE_SPAWN = 480.0, 900.0, 175.0  # scuttle 2:55 since V26.01
 
 # Summoner's Rift only (mapNumber 11). ARAM, Arena, Swiftplay etc. have other timers: coach stays silent there.
 SUPPORTED_MODES = {"CLASSIC", "PRACTICETOOL"}
 SR_MAP = 11
 
 # ---------------------------------------------------------------------------
-# ponytail: PATCH-DEPENDENT jungle constants (patch 16.21). Tune here only.
-# Sources: xAllow/jungle-clear-tracker jct/patch.json (camp gold, 100 s single-camp respawn,
-# passive gold, buff coordinates) + common values (buff 5:00, multi-camp 2:15, scuttle 2:30).
+# ponytail: PATCH-DEPENDENT jungle constants (live patch 26.24, Data Dragon 16.24.1). Tune here only.
+# Verified 2026-12-12 against LoL wiki camp pages (V26.01 spawn rework):
+#   blue/red/wolves/raptors spawn 0:55, gromp/krugs 1:07; non-buff camps respawn 2:15,
+#   buffs 5:00; scuttle 2:55 / 2:30; every camp = 4 CS; gold blue 90, red 90, gromp 80,
+#   wolves 85 (55+2x15), raptors 75 (35+5x8), krugs 109 (15+10+6x14).
+# Patch 26.22-26.24 changed no jungle monster stats (champion balance only).
 # ---------------------------------------------------------------------------
-CAMP_SPAWN = 90.0  # first jungle camps at 1:30
+CAMP_SPAWN = 55.0  # first camps at 0:55 (gromp/krugs 1:07); pathing adds ~10 s
 BUFF_RESPAWN, SMALL_CAMP_RESPAWN, SCUTTLE_RESPAWN = 300.0, 135.0, 150.0
-SINGLE_CAMP_RESPAWN = 100.0  # patch.json value for single-monster camps (Gromp); unverified in game
 CAMP_GOLD = {"blue": 90, "red": 90, "gromp": 80, "wolves": 85, "raptors": 75, "krugs": 109}
 FULL_CLEAR_GOLD = sum(CAMP_GOLD.values())
 PASSIVE_GOLD_PER_SEC = 2.1
 SMITE_CHARGES, SMITE_RECHARGE = 2, 90.0
-# creepScore after the first clear, checked at 3:45; verify in Practice Tool after CS/camp patches
-FULL_CLEAR_CS, THREE_CAMP_CS, FIRST_CLEAR_CHECK = 20, 12, 225.0
+# creepScore after the first clear, checked at 4:15; verify in Practice Tool after CS/camp patches
+FULL_CLEAR_CS, THREE_CAMP_CS, FIRST_CLEAR_CHECK = 24, 12, 255.0
 # jungle CS checkpoints (minute, expected creepScore), ~5.5/min after minute 6; warn below 80%
 JG_CS_TARGETS = ((4, 20), (6, 32), (8, 44), (10, 56), (12, 68), (15, 85), (20, 112), (25, 140))
 JG_BACK_GOLD, JG_MAX_OUT, JG_LOW_HP = 1300, 420.0, 0.30  # back ~1300 gold; > 7 min out = late back
@@ -2030,12 +2032,12 @@ def run_self_test() -> None:
     assert any("Rừng Graves" in x for x in tj), tj
     assert any("Trừng Phạt:" in x for x in tj), tj
     assert any("Cấp 3 rồi" in x for x in tj), tj
+    assert any("Cua sông ra lúc 2:55" in x for x in tj), tj
     assert any("Mở màn: chọn hướng dọn rừng" in x for x in tj), tj
     assert not any("tập trung last hit" in x for x in tj), tj
     assert not any("rừng địch sắp dọn xong" in x for x in tj), tj
     jg["gameData"]["gameTime"] = 215.0
     tj = c6.step(jg)
-    assert any("Cua sông ra lúc 3:30" in x for x in tj), tj
     assert any("Ưu tiên gank đường trên" in x and "Garen" in x for x in tj), tj
     assert any("giây ra Rồng" in x and "giữ Trừng Phạt" in x for x in tj), tj
 
@@ -2212,7 +2214,7 @@ def run_jungle_extension_tests() -> None:
 
     # B) fast clear: first-clear pace, CS checkpoints, back timing, objective back, low HP
     cf = _live_coach(set())
-    tips = say(cf, _jg_game(230.0, me_cs=8, me_lvl=3))
+    tips = say(cf, _jg_game(260.0, me_cs=8, me_lvl=3))
     assert has(tips, "Vòng rừng đầu chậm", "mới 8 lính"), tips
     assert has(tips, "lộ trình gợi ý dọn đủ 6 bãi: Đỏ, Đá, Chim, Sói, Xanh, Ếch", "phe xanh"), tips
     assert has(tips, "Kiểu gank đấu sĩ"), tips
@@ -2290,7 +2292,7 @@ def run_jungle_extension_tests() -> None:
     assert am["order"][0] == "blue" and am["order"] != go["order"] and am["end_side"] == "bot", am["order"]
     unk = predict_path("Zzzz", "CHAOS")
     assert not unk["known"] and unk["order"] == ROUTE_ORDERS[("full", "red")], unk
-    assert where_at(go, 95.0) == ("bãi Đỏ", "bot"), where_at(go, 95.0)
+    assert where_at(go, CAMP_SPAWN + 5.0) == ("bãi Đỏ", "bot"), where_at(go, CAMP_SPAWN + 5.0)
     tips = say(_live_coach(set()), _jg_game(40.0, me_champ="Zzzz"))
     assert has(tips, "Chưa có dữ liệu riêng cho tướng này, dùng lộ trình chung"), tips
     assert has(tips, "Dự đoán theo meta: rừng địch Lee Sin (phe đỏ) thường bắt đầu Đỏ rồi Xanh"), tips
